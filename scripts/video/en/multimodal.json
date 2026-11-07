@@ -1,0 +1,311 @@
+{
+  "what-is-multimodal": {
+    "analogy": "Imagine you go to a shop in Pettah market, Colombo's busy bazaar. The shop owner listens to your words (audio). He looks at the item you point to with your hand (image). He reads the weight on the scale (sensor). Only by combining all of these does he decide, 'These potatoes are 350 rupees a kilo.' That shop owner is multimodal.",
+    "body": [
+      "A modality is the 'type' or 'channel' that information arrives through. Text is one modality. An image is another. Audio, video, 3D, and sensor data are modalities too. Multimodal AI is AI that can understand two or more of these types together, or create one type from another.",
+      "Here are the main modalities: Text (words, code). Image (photos, scans, diagrams). Audio (speech, music, sounds). Video (a sequence of images that changes over time, often with audio too). 3D (point clouds, meshes, depth maps). Sensor data (time series such as LiDAR, radar, IMU, temperature, GPS, and ECG). A self-driving car uses its camera, LiDAR, and radar all together. That is a multimodal system.",
+      "There are two kinds of multimodal work. Understanding: looking at an image and giving a text answer to a question (VQA, captioning). Generation: creating an image, audio, or video from text (text-to-image, TTS). Some newer models do both. In this phase, 'Generative AI Multimodal' covers both of these.",
+      "Why is this hard? Every modality has a different shape. Text is a sequence of tokens. An image is a grid of pixels. Audio is thousands of samples per second. The biggest challenge is converting all of them into the same 'language', meaning vectors (embeddings), and connecting them to each other. This is called alignment."
+    ],
+    "example": "Using an app like Google Lens on your phone, you take a photo of a tea plant whose leaves have a disease, and ask in Sinhala, 'What has happened to this?' There are 2 input modalities: image plus text (or audio, if you ask by voice). Output: a text answer, and possibly a spoken voice through TTS. So 3 modalities are involved in one question.",
+    "keyPoints": [
+      "Modality = a type of data: text, image, audio, video, 3D, sensor.",
+      "Multimodal AI = AI that uses two or more modalities together.",
+      "Both understanding (image to text) and generation (text to image, audio, or video) are multimodal.",
+      "The biggest challenge = aligning data of different shapes into the same embedding space."
+    ]
+  },
+  "modality-to-tokens": {
+    "analogy": "Every country in the world has different money: rupees, dollars, yen. Once a money exchange counter at Colombo airport converts every currency into one single currency, you can add them all together. Patch embeddings, spectrograms, and audio codecs are those exchange counters. They convert every modality into the same currency, called 'tokens'.",
+    "body": [
+      "A transformer only understands a sequence of vectors (tokens). So every modality must first be turned into a sequence of tokens. Text has a tokenizer (Phases 4 and 5). For images, there is the ViT method you learned in Phase 16: cut the image into 16 by 16 patches, flatten each patch and turn it into a vector with a linear projection, then add position embeddings. A 224 by 224 image gives 196 patch tokens.",
+      "For audio there are two methods. The first method: turn the waveform into a spectrogram. A spectrogram is a 'picture' with time on the x axis and frequency on the y axis. When the frequency scale is changed to match the human ear, it becomes a log-Mel spectrogram. Whisper resamples audio to 16 kilohertz, turns 30-second chunks into log-Mel spectrograms, and feeds them to the encoder. The second method: use a neural audio codec (for example Meta's EnCodec) to turn audio into a sequence of discrete tokens. Then an LLM can predict audio tokens just as it predicts text tokens. Models like MusicGen work this way.",
+      "Video is a sequence of frames. The simplest method: sample a few frames per second (for example 1 to 2 fps) and encode each frame as an image. A better method: 'tubelets' or spacetime patches that cut through time and space together (for example a block of 2 frames by 16 by 16 pixels). The number of video tokens quickly becomes enormous, so the video is first compressed with a video VAE.",
+      "For 3D data, point clouds are split into small groups, and each group becomes a token. Depth maps can be cut into patches just like images. Sensor time series (IMU, ECG) are cut into time windows, and each window becomes a token. The common pattern: 'cut it up, turn it into vectors, add position'."
+    ],
+    "example": "A 10-second voice note recorded on a bus: at 16 kilohertz that is 160,000 samples. In a Whisper-style log-Mel spectrogram (10 millisecond hop) there are 100 frames per second, which means 1,000 frames by 80 Mel bins. The encoder reduces this by another factor of two, into 500 vectors. Video: sampling a 60-second clip at 2 fps gives 120 frames. If each frame is 196 tokens, then 120 times 196 equals 23,520 tokens. That is why video must be compressed.",
+    "keyPoints": [
+      "Image, then patches, then linear projection, plus position, gives tokens (ViT).",
+      "Audio becomes a log-Mel spectrogram (Whisper) or neural codec tokens (EnCodec).",
+      "Video: sample frames, or use spacetime patches (tubelets). There are so many tokens that compression is needed.",
+      "3D and sensor data: groups or time windows become tokens."
+    ]
+  },
+  "multimodal-architectures": {
+    "analogy": "A dual encoder is like a marriage proposal website. Each person writes a separate profile, and the system gives a score for how well two profiles match. Late fusion is interviewing the two people separately and adding up the scores at the end. Early fusion or cross-attention is the two people sitting at the same table and talking in depth. The last one gives the best decision about the match, but it takes more time.",
+    "body": [
+      "In a dual encoder (two-tower) architecture, there is one encoder for the image and a separate encoder for the text. Both output vectors in the same embedding space. CLIP is this type. Advantage: you can embed all images ahead of time and keep them in a vector database, so search is very fast. Disadvantage: the image and the text never 'talk' to each other in depth. They are only compared at the end with a cosine similarity.",
+      "Fusion is where the modalities are mixed together. Early fusion: tokens are combined right at the input and fed into one transformer (image tokens plus text tokens in the same sequence). Late fusion: each modality is fully processed separately, and the outputs (scores or vectors) are combined at the end. It is simple, but it misses subtle relationships between modalities. Cross-attention fusion: queries from one modality look at the keys and values of the other modality. The Stable Diffusion U-Net looks at the text through cross-attention. VLMs like Flamingo insert cross-attention layers between the LLM layers.",
+      "Today's most popular VLM pattern is LLaVA-style: (1) A vision encoder (often a CLIP ViT) turns the image into patch features. (2) A projector (a linear layer or a small MLP) maps those features to the LLM's token embedding size. (3) Those 'visual tokens' are put in the same sequence as the text tokens and given to the LLM. The LLM attends to them like ordinary words. This is a type of early fusion.",
+      "Which one to choose? For retrieval or search, a dual encoder (fast, and can be indexed). For question answering, reasoning, and OCR, a VLM (deeper fusion). In generation, cross-attention, to feed the text in as a condition."
+    ],
+    "example": "An online shop (like Daraz, a popular Sri Lankan e-commerce site) with 1,000,000 product images. A customer searches for 'red saree with gold border'. Dual encoder: since all million images were embedded in advance, embedding the query and finding nearest neighbors takes just a few milliseconds. If you tried to show all million images to a VLM one by one, it would take hours. So the good pattern: take the top 50 with the dual encoder, then rank those 50 carefully with a VLM or a reranker.",
+    "keyPoints": [
+      "Dual encoder (CLIP) = separate encoders, the same space, fast for search.",
+      "Early fusion = tokens go together into one model. Late fusion = outputs are combined at the end.",
+      "Cross-attention = queries from one modality, keys and values from the other. Diffusion text conditioning works this way.",
+      "LLaVA-style VLM = vision encoder, then projector, then LLM."
+    ]
+  },
+  "multimodal-loss-functions": {
+    "analogy": "There are 32 wedding photos and 32 names on a table. Contrastive is the game of matching every photo with its correct name. ITM is showing one photo and one name and asking 'right or wrong?' Captioning is looking at a photo and writing the sentence 'This is the bride's aunt.' Reconstruction is redrawing the photo from memory. Diffusion loss is figuring out exactly 'what the dust is' on a dusty photo.",
+    "body": [
+      "A loss function is the number that tells the model 'how wrong you are'. Multimodal models have different losses depending on the task. Contrastive loss (InfoNCE): CLIP uses this (see Phase 16). If a batch has N image-text pairs, it builds an N by N similarity table. The correct pair (the diagonal) should get a high score, and the other N minus 1 'negatives' should get low scores. Really this is a classification: 'Of these N captions, which one is right for this image?' So it uses cross-entropy. It is done in both directions, image to text and text to image, and averaged (symmetric).",
+      "Image-Text Matching (ITM) loss: give the image and the text together to a fusion model and do a yes or no (binary) classification: 'Do they match or not?' The model learns well when given difficult 'hard negatives' (captions that are very similar but wrong). Captioning or language modeling loss: cross-entropy for predicting the next token of the caption while looking at the image. VLMs are trained with this. Models like BLIP use all three together: contrastive, ITM, and captioning.",
+      "Reconstruction loss: when an autoencoder rebuilds its input, this is the difference between the original and the rebuilt version. For pixels, MSE (the mean of the squared differences) or L1 (the absolute difference). To make images sharper, perceptual loss (the difference in VGG features) and adversarial loss (a GAN discriminator) are added. The Stable Diffusion VAE was trained with a mix like this.",
+      "Diffusion noise-prediction loss: the MSE between the real noise that was added to the noisy image and the noise the model predicted. Put simply: 'guess the noise correctly'. KL divergence (VAE): a penalty that keeps the latent distribution produced by the encoder close to a standard normal (mean 0, variance 1). That makes the latent space smooth. VAE loss = reconstruction plus KL (the ELBO from Phase 16)."
+    ],
+    "example": "A batch has 4 pairs: (a kottu photo, 'kottu'), (a tuk-tuk, 'tuk-tuk'), (an elephant, 'elephant'), (tea, 'tea'). Kottu is a popular Sri Lankan dish of chopped flatbread stir-fried on a griddle. Similarities for the kottu photo: kottu 0.9, tuk-tuk 0.1, elephant 0.05, tea 0.2. After scaling by the temperature and applying softmax, the probability for 'kottu' is much higher. Loss = minus log of that probability. If the probability is 0.9, the loss is about 0.105. If it is 0.3, the loss is about 1.20. If it is wrong, the loss is large. Diffusion: the real noise value is 0.5, and the model said 0.3. MSE = (0.5 minus 0.3) squared = 0.04.",
+    "keyPoints": [
+      "Contrastive or InfoNCE (CLIP) = an N by N table, cross-entropy for the correct pair, in both directions.",
+      "ITM = binary classification of match or no match, with hard negatives.",
+      "Captioning loss = cross-entropy on the next token (VLMs).",
+      "Reconstruction (MSE or L1, plus perceptual) for autoencoders. Diffusion = MSE between predicted noise and real noise.",
+      "VAE = reconstruction plus KL (to pull the latent toward a normal distribution)."
+    ]
+  },
+  "training-stability": {
+    "analogy": "Warmup: before a morning cricket match, a bowler warms up slowly. He does not bowl 140 kilometers per hour on the very first ball. Gradient clipping is like a speed governor on a tuk-tuk, the three-wheeled taxi common in Sri Lanka: however hard you press, it never goes past the limit. A residual connection is like a highway from your village to Colombo. You can still take the small roads (layers), but because of the highway, the message (the gradient) never gets lost.",
+    "body": [
+      "When training large multimodal models, the loss can suddenly shoot up (a spike), or become NaN (a value that is not a number). Training stability means the techniques that prevent this. Learning rate warmup: for the first few steps of training (for example 1,000 to 2,000), the learning rate is raised gradually from 0 to the target value. At the start the weights are random, and the internal statistics of the Adam optimizer cannot be trusted yet. If you take big steps at that time, the model jumps to a bad place.",
+      "Normalization: layers like LayerNorm, RMSNorm, and GroupNorm keep the range (scale) of activations stable. Transformers use LayerNorm or RMSNorm. Diffusion U-Nets use GroupNorm (because it works even when the batch size is small). Gradient clipping: if the total length of the gradients (the global norm) is above a limit (for example 1.0), it is scaled down to that limit. This stops one bad batch from destroying the weights.",
+      "Mixed precision: most computation is done in FP16 or BF16 (16 bits), while the master weights are kept in FP32. Thanks to Tensor Cores, it is much faster and uses less memory. FP16 has a small range, so small gradients become 0 (underflow), and that is why loss scaling is needed. BF16 has the same range as FP32, so loss scaling is usually not needed. Ampere (A100) and newer GPUs support BF16.",
+      "Residual (skip) connections: a layer's output = input + layer(input). Why does this help? (1) During backpropagation the gradient gets a 'shortcut', so even after passing through hundreds of layers the gradient does not disappear (the solution to vanishing gradients). (2) A layer only has to learn the 'difference', so at the start a new layer behaves almost as if it passes the input through unchanged. (3) The loss surface becomes smoother. ResNet, transformers, and U-Net all have residuals."
+    ],
+    "example": "The peak learning rate is 0.0003 and there are 1,000 warmup steps. At step 100, the learning rate = 0.0003 times 100 over 1,000 = 0.00003. At step 500 it is 0.00015. At step 1,000 it is 0.0003. Gradient clipping: the global norm of the gradients is 8.0 and max_norm is 1.0. Every gradient is multiplied by 1 over 8 = 0.125. The direction stays the same; only the length shrinks. Mixed precision: the weights of a 1-billion-parameter model take 4 gigabytes in FP32 and 2 gigabytes in BF16.",
+    "keyPoints": [
+      "Warmup = the learning rate is raised gradually over the first steps, preventing early instability.",
+      "Normalization (LayerNorm, RMSNorm, GroupNorm) = keeps activations stable.",
+      "Gradient clipping = a limit on the gradient norm, preventing loss spikes.",
+      "Mixed precision = FP16 or BF16 speed plus FP32 master weights. FP16 needs loss scaling.",
+      "Residual = x plus f of x. A shortcut for gradients, so deep networks can be trained."
+    ]
+  },
+  "transfer-learning-freezing": {
+    "analogy": "Think of an experienced doctor who moves from Kandy to a hospital in Colombo. They don't relearn medicine from scratch (a frozen encoder). They only learn the new hospital's forms and systems (training the projector or head). The doctor's core knowledge stays safe, and they can start working quickly.",
+    "body": [
+      "Training a multimodal model from scratch needs billions of images and thousands of GPUs. So what we do is transfer learning: take models already trained on large data (pretrained models) and adapt them to our task. Things like the CLIP vision encoder, the Whisper encoder, the Llama LLM, and Stable Diffusion are taken as 'building blocks'.",
+      "Freezing means locking the weights of some parts of the model so they do not change (requires_grad = False in PyTorch). LLaVA training is a good example. Stage 1: freeze both the vision encoder and the LLM, and train only the projector on image-caption pairs. This is the 'alignment' step. Stage 2: the vision encoder is still frozen, and the projector and the LLM are fine-tuned on instruction data.",
+      "Why freeze? (1) Less memory and compute: frozen weights need no gradients or optimizer states. (2) It prevents our small dataset from destroying the pretrained knowledge (catastrophic forgetting). (3) Less overfitting. If you have a lot of data, you can later unfreeze and fine-tune with a very small learning rate.",
+      "Parameter-efficient methods for diffusion models: LoRA (the base model is frozen and only small low-rank matrices are trained; the file is only a few megabytes), DreamBooth (teaching a new subject with 3 to 5 images), Textual Inversion (learning only the embedding of a new word). Linear probing (training only a classifier on top of frozen features) is another method."
+    ],
+    "example": "A model to recognize 20 Sri Lankan foods (kottu, hoppers, string hoppers, kiribath, which is milk rice, and so on). You have only 2,000 images. Freeze the CLIP ViT-B/32 encoder (about 88 million parameters, not trained) and put a linear head on top: 512 times 20 plus 20 = 10,260 parameters. It trains in a few minutes on a laptop GPU. If you fine-tuned the whole model, the risk of overfitting to 2,000 images would be much higher.",
+    "keyPoints": [
+      "Transfer learning = adapting a pretrained model to our task.",
+      "Freeze = requires_grad = False. Less memory, less forgetting, and less overfitting.",
+      "LLaVA: stage 1 trains only the projector, stage 2 trains the projector plus the LLM, and the vision encoder stays frozen.",
+      "Diffusion customization: LoRA, DreamBooth, Textual Inversion."
+    ]
+  },
+  "unet-deep-dive": {
+    "analogy": "Imagine an aerial photo of the Kandy Perahera, a grand annual procession with dancers and elephants. The encoder is you slowly flying a drone higher: you see the whole procession (context), but you can no longer see each dancer's face. The decoder is coming back down. Skip connections are the photos you took at every height on the way up, which you look at again at the same heights on the way down. That way you get both the whole picture and the fine details.",
+    "body": [
+      "The U-Net was first built in 2015 to segment medical images (Ronneberger and colleagues). Its shape is like the letter 'U'. The left side is the encoder (the contracting path): convolution layers and downsampling make the image smaller and increase the channels. For example: 64 by 64, then 32 by 32, then 16 by 16, then 8 by 8. Here the model learns 'what' is there, but loses the details of exactly 'where'. At the bottom is the bottleneck.",
+      "The right side is the decoder (the expanding path): upsampling (transposed convolution or interpolation) makes it bigger again: 8 by 8, then 16 by 16, and so on up to 64 by 64. Skip connections are the secret of the U-Net: the features at every level of the encoder are sent directly to the decoder level of the same size and concatenated. So the fine details lost in the encoder (edges, textures, location) come back to the decoder. The output size is the same as the input size.",
+      "U-Net as an autoencoder: the encoder-decoder shape is just like an autoencoder. As a denoising autoencoder (noisy image in, clean image out), the U-Net is very good, because the skip connections preserve detail. But be careful: if you want to learn a compression (to create a bottleneck latent), you must remove the skip connections. Otherwise the information skips past the bottleneck and the model just 'copies'. The VAE in Stable Diffusion is an encoder-decoder without skips. The denoiser is a U-Net.",
+      "The U-Net as a diffusion denoiser (Stable Diffusion 1.x and 2.x, SDXL): it has three inputs: (1) the noisy latent (for example 4 by 64 by 64), (2) the timestep t (turned into a sinusoidal embedding and added into the ResNet blocks), and (3) the text embeddings (through cross-attention layers). Output: a prediction of the noise in that latent, with the same shape as the input. Inside the U-Net there are ResNet blocks, self-attention, and cross-attention. Newer models (SD3, FLUX) use a DiT (Diffusion Transformer) instead of a U-Net, but the idea is similar."
+    ],
+    "example": "Stable Diffusion 1.5: a 512 by 512 image goes through the VAE to a 4 by 64 by 64 latent. The U-Net encoder downsamples 64, 32, 16, down to 8, with channels 320, 640, 1280, 1280. The decoder upsamples back 8, 16, 32, 64, and at every level the encoder features are concatenated through skip connections. The output is a 4 by 64 by 64 predicted noise. With 25 denoising steps, the U-Net runs 25 times (doubled in the batch when using CFG).",
+    "keyPoints": [
+      "U-Net = encoder (downsample) + bottleneck + decoder (upsample) + skip connections.",
+      "Skip connections = encoder features are concatenated into the decoder, preserving fine details.",
+      "Good as a denoising autoencoder. If you need a compression latent, use an autoencoder without skips (a VAE).",
+      "Diffusion U-Net inputs: noisy latent + timestep embedding + text (cross-attention). Output: predicted noise.",
+      "Newer models: DiT instead of U-Net."
+    ]
+  },
+  "text-to-image-pipeline": {
+    "analogy": "It is like an order at a kottu shop, where kottu, a Sri Lankan dish of chopped flatbread, is chopped and stir-fried on a hot griddle. The waiter writes down the customer's words (the prompt): that is the text encoder. The chef chops on the griddle little by little, checking the order every time: that is the denoising loop plus cross-attention. The chef's chopping rhythm is the scheduler. The push to 'match the order better than last time' is CFG. 'No chili, please' is the negative prompt. Finally putting it on the plate and serving it is the VAE decoder.",
+    "body": [
+      "In Phases 6 and 16 you learned the principles of diffusion. Now let's take the full pipeline apart piece by piece. Step 1, the text encoder: the prompt is tokenized and turned into a sequence of embeddings by a CLIP text encoder (in SD 1.x, CLIP ViT-L/14, with a limit of 77 tokens). SDXL uses two text encoders. Models like SD3 and FLUX also use a T5 text encoder along with CLIP, so they understand long prompts well.",
+      "Step 2, the denoising loop: it starts from a random noise latent. The denoiser (a U-Net or DiT) looks at the text embeddings through cross-attention and predicts the noise. The scheduler (sampler) uses that prediction to compute the next, slightly cleaner latent. There are schedulers like DDPM, DDIM, Euler, and DPM-Solver++. With a good scheduler you can get a good image in 20 to 30 steps. You can swap the scheduler without retraining the model.",
+      "Classifier-free guidance (CFG): at every step the model runs twice, once with the prompt and once with an 'empty' prompt. Final = uncond + guidance_scale times (cond minus uncond). A guidance_scale value of around 7 to 8 is typical. If you raise it, the image follows the prompt more closely, but the colors become excessive and it looks unnatural. Negative prompt: instead of that 'empty' prompt, you put text like 'blurry, low quality, extra fingers'. Then the guidance pushes the image away from those things.",
+      "Step 3, the VAE decoder: the final clean latent (4 by 64 by 64) is turned into a 512 by 512 by 3 pixel image by the VAE decoder (an 8 times upsampling). Finally, an optional safety checker checks for NSFW content. If the seed is the same (and the settings are the same), you get the same image again. Prompt engineering for images: clearly write the subject, style, lighting, camera angle, and quality words. For example: 'a red tuk-tuk on a rainy Colombo street at night, neon reflections, cinematic lighting, 35mm photo'."
+    ],
+    "example": "Settings: 25 steps, guidance_scale 7.5, seed 42. Because of CFG, every step needs 2 U-Net forward passes (done as one batch). So there are 50 U-Net passes. If one pass takes 40 milliseconds on a GPU, then 50 times 40 = 2,000 milliseconds, which is about 2 seconds. With 50 steps it would be about 4 seconds. The quality difference may be small, so a value like 25 steps is a good choice.",
+    "keyPoints": [
+      "Pipeline = text encoder (CLIP or T5), then the denoiser (U-Net or DiT, plus cross-attention) with the scheduler loop, then the VAE decoder.",
+      "Scheduler = the rule that computes the next latent from the noise prediction. It can be swapped without retraining.",
+      "CFG = uncond + w times (cond minus uncond). Higher w = follows the prompt more closely, but if too high it looks unnatural.",
+      "Negative prompt = text placed on the unconditional side, pushing the image away from those things.",
+      "Same seed plus same settings = the same image (reproducibility)."
+    ]
+  },
+  "image-editing-controlnet": {
+    "analogy": "Imagine giving an old wedding photo from home to a photo studio. img2img is 'make this same photo look like an oil painting'. Inpainting is 'remove the person standing behind and fill in the wall'. Outpainting is 'make the photo bigger on both sides'. ControlNet is 'keep my pose exactly like this, and just change my outfit to a saree'.",
+    "body": [
+      "Image-to-image (img2img): instead of starting from pure noise, add some noise to the latent of an existing image and denoise from there. The 'strength' parameter (from 0 to 1) decides how much noise is added. At 0.3, the result is very similar to the original image. At 0.9, it changes a lot. This is used to turn a sketch into a photo, or to change style.",
+      "Inpainting: select part of the image with a mask (white = change, black = keep), and regenerate only that part according to the prompt. For example, removing an unwanted person from a photo. Outpainting: extend the canvas beyond the image's border and generate new parts. Inpainting models are trained by giving the mask as extra input channels.",
+      "ControlNet (2023): controls the structure in addition to the prompt. You give a 'control image' such as an edge map (Canny), a depth map, a human pose (an OpenPose skeleton), or a scribble. How it works inside: the original diffusion model is locked (frozen), and a trainable copy of the U-Net encoder is made. That copy processes the control image and is added into the original U-Net through 'zero convolutions' (1 by 1 convolutions whose weights start at 0). Because they start at zero, the original model is not harmed at first, and the influence is learned gradually during training.",
+      "Other editing methods: InstructPix2Pix (edits from an instruction like 'make it night time'), IP-Adapter (a reference image used as a prompt instead of text), and super-resolution upscalers. All of these are built on the diffusion principles from Phase 16."
+    ],
+    "example": "A photo of Galle Face, the seaside promenade in Colombo (512 by 512). With img2img strength 0.6 and 30 steps, only 0.6 times 30 = 18 steps actually run; the first 12 steps are skipped. Inpainting: mask the rubbish bin in the background and give the prompt 'empty sandy beach'. ControlNet (OpenPose): give the pose skeleton of a cricket batsman and prompt 'a robot playing cricket', and the robot appears in exactly that pose.",
+    "keyPoints": [
+      "img2img = add noise to an existing image and denoise it. Strength = how much it changes.",
+      "Inpainting = regenerate only the masked part. Outpainting = extend the canvas.",
+      "ControlNet = locked model + trainable encoder copy + zero convolutions. Controls structure using edges, depth, or pose.",
+      "IP-Adapter = an image used as a prompt. InstructPix2Pix = editing with instructions."
+    ]
+  },
+  "speech-and-audio": {
+    "analogy": "ASR is like the person in Parliament who writes the Hansard, the official record: they write down what is said. TTS is like a news announcer on the radio: they speak the written news aloud. The vocoder is the announcer's throat: it turns the plan of 'what to say and how to raise and lower the sound' (the mel spectrogram) into real sound.",
+    "body": [
+      "ASR (Automatic Speech Recognition) means turning speech into text. Whisper (OpenAI, 2022) is an encoder-decoder transformer. The audio is converted to 16 kilohertz, cut into 30-second chunks, turned into log-Mel spectrograms, and given to the encoder. The decoder generates text tokens one by one (like an LLM). Special tokens tell it the language, whether to 'transcribe' or 'translate' (into English), and whether to give timestamps. Whisper supports Sinhala too, but it makes more mistakes than in English.",
+      "Another major method for ASR is the CTC (Connectionist Temporal Classification) loss. It lets you train without knowing the exact alignment between audio frames and letters. ASR models in NVIDIA NeMo such as Conformer, FastConformer, and Parakeet use CTC or RNN-T (Transducer). ASR quality is measured by WER (Word Error Rate): (substitutions plus deletions plus insertions) divided by the number of actual words.",
+      "TTS (Text-to-Speech) is traditionally two steps. (1) An acoustic model (FastPitch, Tacotron 2) creates a mel spectrogram from text. Before that, text normalization is done (for example 'Rs. 250' becomes the words 'two hundred and fifty rupees', written out in Sinhala) along with G2P (letters to sounds). (2) A vocoder (like HiFi-GAN) turns the mel spectrogram into a real waveform. Newer models (VITS, LLM-based TTS) are end-to-end, and some predict audio codec tokens and can clone a voice from a sample of just a few seconds.",
+      "Audio generation (music, sound effects): models like MusicGen predict EnCodec tokens autoregressively. Models like AudioLDM run diffusion on a mel spectrogram latent. That means the same methods used for images are also used for audio. The voice assistant pipeline: ASR, then LLM, then TTS. To reduce latency, streaming ASR and streaming TTS are used."
+    ],
+    "example": "A customer says, in Sinhala mixed with English, 'mata Colombo yanna bus ekak one', meaning 'I need a bus to go to Colombo' (6 actual words). The ASR output is 'mata Colombo yanna bus eka one'. That is one substitution ('ekak', meaning 'a', became 'eka', meaning 'the'). WER = 1 divided by 6, about 16.7 percent. TTS: 'Bus eka Rs. 120yi', meaning 'the bus is Rs. 120', goes through normalization to become 'the bus is one hundred and twenty rupees' in Sinhala words, then a mel spectrogram, then HiFi-GAN, then 22.05 kilohertz audio.",
+    "keyPoints": [
+      "Whisper = log-Mel (16 kilohertz, 30 seconds), then encoder, then decoder text tokens. Multilingual, and it can also translate.",
+      "CTC and RNN-T = losses that train ASR without knowing the alignment (NeMo Conformer and Parakeet).",
+      "WER = (S + D + I) divided by N. Lower is better.",
+      "TTS = text normalization, then acoustic model (mel), then vocoder (waveform).",
+      "Audio generation = codec tokens predicted autoregressively (MusicGen) or diffusion (AudioLDM)."
+    ]
+  },
+  "video-generation": {
+    "analogy": "Think of a flip book. Every page has a drawing. When you flip quickly, you see motion. If different artists drew each page separately, the character's face would be different on every page. Temporal attention is like one artist drawing the next page while looking back at the previous pages.",
+    "body": [
+      "Video generation is image generation plus time. The hardest part is temporal consistency: keeping the character's face, clothes, and background the same from frame to frame, and making the motion natural. If you generate each frame separately, it flickers.",
+      "Main methods: (1) Adding temporal layers (attention between frames, temporal convolution) to an image diffusion model. The spatial layers keep what they learned from images, and the temporal layers learn motion. (2) Compressing the video in both space and time with a video VAE, and running a Diffusion Transformer (DiT) on spacetime patches. OpenAI's Sora report described this 'spacetime patches' idea. World foundation models like NVIDIA Cosmos generate video for physical AI (robotics, self-driving).",
+      "Types of video generation: text-to-video, image-to-video (animating a photo), and video-to-video (changing style). Challenges: it needs a lot of compute (100 frames is like 100 images), consistency in long videos, and wrong physics (like water flowing upward). So most models make clips of a few seconds, and long videos are made by stitching pieces together."
+    ],
+    "example": "A 5-second, 24 fps, 512 by 512 video = 120 frames. Pixels: 120 times 512 times 512 times 3, about 94 million. If a video VAE compresses 8 times in space and 4 times in time, the latent is 30 by 64 by 64 (with a few channels). With a DiT patch size of 2 by 2, the tokens are 30 times 32 times 32 = 30,720. That is why video models need big GPUs.",
+    "keyPoints": [
+      "Video = images plus time. The biggest challenge is temporal consistency.",
+      "Methods: image diffusion plus temporal layers, or a video VAE plus a spacetime DiT.",
+      "Text-to-video, image-to-video, video-to-video.",
+      "Lots of compute, short clips, and physics can go wrong."
+    ]
+  },
+  "multimodal-data-prep": {
+    "analogy": "Vegetables arrive at the Dambulla economic centre, Sri Lanka's big wholesale vegetable market, from hundreds of farmers. Some are rotten, some have the wrong label ('beans' written on the box but okra inside), and some arrived twice from the same farmer. Before sending them to the supermarket, they are sorted, the labels are checked, and they are packed into boxes of the same size. Data preprocessing is exactly this.",
+    "body": [
+      "The biggest part of the NCA-GENM exam (25 percent) is experimentation, meaning preparing data and checking its quality. Multimodal data comes from many places: web scraping (image plus alt-text), phone recordings, CCTV video, scanned documents, sensors. Every source has a different format, quality, and noise. A model is only good if the data is good.",
+      "Normalization (by modality): Images: resize or crop to the same resolution, convert to RGB, normalize pixel values (with CLIP's mean and standard deviation). If aspect ratios vary a lot, use 'aspect ratio bucketing' (images of similar shape go in the same batch). Audio: resample to the same sample rate (for example 16 kilohertz), convert to mono, normalize loudness, and cut silent parts. Video: the same fps, the same resolution, and check that the audio track is in sync. Text: encoding (UTF-8), whether the Sinhala Unicode is correct (ZWJ), and whitespace.",
+      "Cross-modal quality checks: (1) Alignment: does the caption really match the image? Compute the CLIP similarity and remove pairs below a threshold (the LAION dataset used a threshold of about 0.28 for English pairs). Does the audio transcript match the audio in timing? (2) Caption quality: remove junk captions like 'IMG_2034.jpg' or 'click here', or re-caption with a VLM (DALL-E 3 gained a big advantage from synthetic captions). (3) Deduplication: remove identical or very similar images using a perceptual hash (pHash) or embedding similarity; otherwise the model memorizes them.",
+      "Filtering: NSFW classifiers, watermark detection, aesthetic score, low resolution, blurry images, language identification (language ID), and blurring PII (faces, number plates, ID numbers). Consistency checks: make sure the same image is not in the train, validation, and test splits (data leakage), check whether classes are balanced, and decide what to do when a modality is missing (drop it, or use a placeholder). Log how much each filter removed."
+    ],
+    "example": "1,000,000 image-caption pairs were collected from the web. Resolution below 256: 120,000 removed. Duplicates (pHash): 80,000 removed. CLIP similarity below 0.28: 300,000 removed. NSFW: 20,000 removed. 480,000 remain, which is 48 percent. Even though the quantity dropped, the quality went up, so the model gets better. If an audio dataset mixes 8 kilohertz, 44.1 kilohertz, and 48 kilohertz files, every file is converted to 16 kilohertz mono.",
+    "keyPoints": [
+      "Images: resize, RGB, normalize, aspect ratio bucketing. Audio: resample (16 kilohertz), mono, loudness. Video: fps and resolution, audio sync.",
+      "Alignment check: remove mismatched pairs with a CLIP similarity threshold.",
+      "Caption quality: remove junk captions, or re-caption with a VLM.",
+      "Dedup (pHash, embeddings), NSFW, watermark, and PII filtering, and a split leakage check.",
+      "Log the stats at every filtering step."
+    ]
+  },
+  "multimodal-rag": {
+    "analogy": "A library has books (text), photo albums (images), and cassette tapes (audio). Captioning-based retrieval: the librarian writes a card for every album and tape saying 'what is in this', and puts it in the card catalog. Shared embedding: you show the librarian a photo and say 'give me things like this', and they find them directly.",
+    "body": [
+      "In Phases 6 and 13 you learned text RAG. In multimodal RAG, the knowledge base contains images, tables, charts, scanned PDFs, and audio. There are three methods. (1) Shared embedding space: use a model like CLIP to embed both the images and the text query into the same space, and search. (2) Captioning-based retrieval: write a detailed caption (or OCR text) for every image with a VLM, and index that text with an ordinary text embedding model. Because text search is very good, this often works well. (3) Hybrid: index both, and during generation give the original retrieved image itself to the VLM.",
+      "Vector databases: Milvus (supports NVIDIA cuVS and GPU indexes), FAISS (a library, with GPU support), pgvector, Qdrant, Weaviate. The image embedding dimension depends on the model (CLIP ViT-B/32 = 512, ViT-L/14 = 768). Store metadata (source, page, date) alongside, so you can filter. For audio and video, index the transcript (from Whisper) plus timestamps, so you can jump to exactly that second.",
+      "Python NLP packages: spaCy (fast production NLP: tokenization, NER, sentence splitting, POS tagging), NLTK (a classic toolkit good for learning: tokenizers, stopwords, stemming, WordNet), Hugging Face (transformers = pretrained models, datasets = loading data, tokenizers, sentence-transformers = embeddings). In RAG, spaCy can be used for chunking and NER (for example, extracting dates, names, and amounts of money).",
+      "System components needed for a use case: ingestion (PDF parser, OCR, ASR, frame extractor), preprocessing and chunking, embedding models (text plus image), a vector database, a retriever plus reranker, a generator (LLM or VLM), guardrails (NeMo Guardrails), serving (Triton or NIM), and monitoring and evaluation. Choose according to the use case: for product image search, CLIP plus a vector database is enough. For questions about scanned contracts, OCR or a VLM plus text RAG."
+    ],
+    "example": "A hotel chain has 500 brochures (PDFs, with photos). OCR the 5,000 pages and make 20,000 text chunks. Write VLM captions for 3,000 photos ('infinity pool overlooking Bentota beach', a beach resort town on Sri Lanka's southwest coast). If the text embedding is 768-dimensional, then 23,000 vectors times 768 times 4 bytes is about 70 megabytes. Query: 'Where are the rooms with a pool and a sea view?' The retriever returns the top 5 (3 caption chunks plus 2 text chunks), then the 3 original photos and the text are given to the VLM, which answers in Sinhala.",
+    "keyPoints": [
+      "Multimodal RAG: shared embedding (CLIP), captioning or OCR-based retrieval, or hybrid.",
+      "Vector databases: Milvus (GPU), FAISS, pgvector, Qdrant. Store with metadata.",
+      "spaCy = production NLP (NER, sentences). NLTK = classic toolkit. Hugging Face = models, datasets, embeddings.",
+      "Components: ingestion, OCR, and ASR, then chunk, embed, vector database, rerank, LLM or VLM, guardrails, and serving."
+    ]
+  },
+  "attention-maps-data-analysis": {
+    "analogy": "It is like Hawk-Eye in a cricket match. It shows the path the ball took, but it doesn't tell you what the bowler was thinking. An attention map is the same: it shows where the model 'looked', but not the full story of its decision. A UMAP plot is like marking houses on a map of Colombo and looking at the villages that sit together (clusters) and the houses standing alone (outliers).",
+    "body": [
+      "Attention maps are heatmaps that show 'where the model is looking'. If you take the attention weights that a ViT's [CLS] token gives to the patches, arrange them into a 14 by 14 grid, and overlay it on the image, you can see the parts the model thinks are important. There is also a method called 'attention rollout' that combines attention across many layers. For CNNs, Grad-CAM (a heatmap built from gradients) is used.",
+      "Cross-attention visualization (diffusion): in the cross-attention of the Stable Diffusion U-Net, the queries are image latent positions and the keys are prompt tokens. So if you take the attention map for one word (for example 'tuk-tuk'), you can see where in the image that word was 'drawn'. Editing methods like Prompt-to-Prompt edit by manipulating these maps. If a word is missing from the image (the prompt was ignored), that map is weak. It is a good debugging tool.",
+      "Be careful: attention weights are not a complete 'explanation'. They only show how information flows in one layer and one head. Average across several heads and layers, and compare with other methods (Grad-CAM, ablation).",
+      "Data mining and visualization: if you reduce the dataset's embeddings (CLIP) to 2D with UMAP or t-SNE and plot them, you can see clusters, outliers, duplicates, and mislabeled data. Look at a histogram of caption lengths, the resolution distribution, the audio duration distribution, a class balance bar chart, and the number of samples with a missing modality. Tools: matplotlib and seaborn, pandas, dataset viewers like FiftyOne, TensorBoard. Clustering model errors to find 'which kinds of images it gets wrong' is also data mining."
+    ],
+    "example": "Prompt: 'a dog sitting next to a red tuk-tuk'. Cross-attention maps: the map for the 'dog' token is bright on the left side of the image, and the map for 'tuk-tuk' is on the right side. The 'red' map is over the body of the tuk-tuk. But if there is no dog in the generated image, the 'dog' map is weak everywhere, which means the model ignored that word. Data mining: in a UMAP plot of 50,000 embeddings, checking the 200 points standing alone showed that 150 were blank white images, and they were removed.",
+    "keyPoints": [
+      "Attention maps = a heatmap of where in the image the model is looking (ViT [CLS], attention rollout).",
+      "Cross-attention maps (diffusion) = where in the image each word of the prompt has its effect.",
+      "Attention is not a complete explanation. Compare with Grad-CAM and ablation.",
+      "Data mining = UMAP or t-SNE, distributions, outliers, error clusters."
+    ]
+  },
+  "performance-optimization": {
+    "analogy": "Hyperparameter tuning is like Mum finding the right amount of salt, chili, and curry spices for a new curry. She doesn't cook every combination; she tastes the last one and adjusts the next time (Bayesian). Gradient accumulation: if you can't carry a big load of goods in one go, you carry it in 4 trips by tuk-tuk, and the result is the same. Checkpointing is not writing down every note, but recalculating it when you need it.",
+    "body": [
+      "Hyperparameter tuning: the settings we choose by hand, like learning rate, batch size, warmup steps, weight decay, LoRA rank, CFG scale, and sampling steps. Grid search (every combination), random search (random combinations, often more efficient than grid), Bayesian optimization (looks at previous results to choose the next good attempt; tools like Optuna). The learning rate is the most important one. First run quick experiments on a small model or a data subset.",
+      "Training optimization: mixed precision (BF16 or FP16), gradient accumulation (adding up the gradients of several small batches to get the effect of one large batch), gradient (activation) checkpointing (activations are not saved but recomputed during the backward pass: less memory, about 30 percent more compute), FlashAttention, torch.compile. Multi-GPU: DDP (a copy of the model on every GPU, and the data is split), FSDP or ZeRO (the model itself is also split across GPUs). Computing and caching the outputs of frozen encoders in advance (for example VAE latents and CLIP text embeddings) is also a big saving.",
+      "Data loading bottleneck: if the GPU is sitting idle, the problem is in the data loader. If image decoding and resizing are slow on the CPU, NVIDIA DALI can decode and augment on the GPU. Increase num_workers, use pin_memory, and use shard formats like WebDataset. Check GPU utilization with nvidia-smi, and use the PyTorch Profiler or Nsight Systems to find where the time goes.",
+      "Inference efficiency (multimodal): reduce diffusion steps (a good scheduler, or distilled models like LCM and SDXL Turbo with 1 to 4 steps), FP16 or INT8 quantization, TensorRT engines, Triton dynamic batching, and reducing the image resolution or number of visual tokens for a VLM. After every change, measure the quality metrics again (FID, CLIP score, WER)."
+    ],
+    "example": "Only a batch of 8 fits on the GPU, but you want an effective batch of 64. Gradient accumulation steps = 64 divided by 8 = 8. If you have 4 GPUs (DDP): 64 divided by (8 times 4) = 2 accumulation steps. Caching: during SD fine-tuning, the VAE latents of 10,000 images were computed in advance. With 10 epochs, that means 10,000 VAE encoder runs instead of 100,000. LCM: going from 25 steps to 4 means inference is about 6 times faster, though quality may drop slightly.",
+    "keyPoints": [
+      "Tuning: grid is worse than random, which is worse than Bayesian (Optuna). The learning rate matters most.",
+      "Memory: mixed precision, gradient accumulation, activation checkpointing, FSDP.",
+      "Speed: FlashAttention, torch.compile, caching frozen encoder outputs, DALI data loading.",
+      "Inference: fewer steps (LCM, Turbo), quantization, TensorRT, dynamic batching.",
+      "Measure quality metrics again after any optimization."
+    ]
+  },
+  "frameworks-nemo-triton": {
+    "analogy": "PyTorch versus TensorFlow is like Toyota versus Honda. Both are cars; the steering and brakes work the same way. The controls are just a little different. Triton is the head chef of a big hotel kitchen. Even though the chefs (models) come from different countries (frameworks), the head chef sends each order (request) from station to station (an ensemble), and groups orders together (dynamic batching) to cook them in one go.",
+    "body": [
+      "PyTorch: eager (dynamic) execution that you can write just like Python, and it is easy to debug. Today it is the main framework in research and generative AI. Hugging Face transformers, diffusers, NeMo, LLaVA, and Stable Diffusion code are almost all PyTorch. TensorFlow (Google): strong deployment tools such as the Keras high-level API, TF Serving, and TFLite or LiteRT (for mobile and edge). TF 2 is also eager by default, and turns code into a graph with tf.function. Remember for the exam: the concepts (tensors, autograd, layers, optimizers) are the same in both; only the syntax differs. JAX is another framework.",
+      "NVIDIA NeMo: NVIDIA's framework for building, customizing, and deploying generative AI models (built on PyTorch). In addition to LLMs, it supports speech (ASR models: Conformer, Parakeet; TTS: FastPitch, HiFi-GAN) and multimodal (vision-language models, and image and video data curation with NeMo Curator). Pretrained checkpoints can be downloaded from NGC. Multi-GPU, mixed precision, and model parallelism are built in. NeMo Guardrails is a separate toolkit that adds safety rules to LLM apps.",
+      "Triton Inference Server: the open-source server for serving models in production. It supports PyTorch (TorchScript), TensorFlow, ONNX, TensorRT, and Python backends, so you can keep models from different frameworks on the same server. Features that matter for multimodal pipelines: ensemble models (connecting steps like preprocess, encoder, LLM, and postprocess as a DAG inside the server itself, so data does not travel back and forth over the network), BLS (Business Logic Scripting: loops and conditions in Python, for example a diffusion loop), dynamic batching (grouping requests so the GPU is kept full), and concurrent model execution (several models on the same GPU). HTTP and gRPC endpoints, and Prometheus metrics.",
+      "Prompt engineering for image models (a reminder): subject + details + style + lighting + composition + quality. Weighting syntax, negative prompts, seeds. Prompting VLMs: give the image first, ask a clear question, state the output format (JSON), and say 'do not mention things that are not in the image' (to reduce hallucination)."
+    ],
+    "example": "A receipt Q and A service as an ensemble in Triton: (1) Python backend: image resize and normalize. (2) TensorRT: the vision encoder. (3) TensorRT-LLM backend: the LLM generates the answer. (4) Python backend: formats the JSON. With dynamic batching and max_queue_delay of 5 milliseconds, requests that arrive within that time are batched together. If 20 requests arrive per second, batches of about 4 to 8 build up and the GPU throughput goes up.",
+    "keyPoints": [
+      "PyTorch = eager, the main framework for research and generative AI. TensorFlow = Keras, TF Serving, mobile deployment. The concepts are the same.",
+      "NeMo = NVIDIA's generative AI framework: LLMs, speech (ASR and TTS), multimodal, data curation.",
+      "Triton = multi-framework serving. Ensembles, BLS, dynamic batching, concurrent execution.",
+      "Image prompt = subject + style + lighting + composition + negative prompt."
+    ]
+  },
+  "multimodal-evaluation": {
+    "analogy": "Think of a Vesak pandal competition. Vesak is a Buddhist festival, and pandals are huge illuminated panels that tell a story. FID is the judges looking at all 100 pandals and asking, 'On average, how similar are this year's pandals to real traditional pandals?' CLIP score is checking whether each pandal matches its 'theme story' (the prompt). Human eval is the public coming and voting. You need all three.",
+    "body": [
+      "Measuring whether generated images are 'good' is hard, because there is no single right answer. FID (Fréchet Inception Distance): turn a set of real images and a set of generated images into features (2048-dimensional) with an Inception-v3 network, and measure the distance between the two distributions (Phase 16). Lower FID = the generated images are similar to the real ones, in both quality and diversity. FID needs thousands of images (often 10,000 to 50,000); you cannot trust FID on small sets. FID does not check whether the image matches the prompt.",
+      "CLIP score: embed the generated image and the prompt with CLIP and take the cosine similarity (often multiplied by 100). Higher = it matches the prompt (text-image alignment). But CLIP is weak at counting ('3 birds') and positions ('on the left side'). So FID = realism and diversity, and CLIP score = prompt adherence. Look at both together. Inception Score (IS) is an older metric. For captioning, BLEU and CIDEr; for ASR, WER; for TTS, MOS.",
+      "Human evaluation is the final judge. Side-by-side preference (is A or B better?), Likert scale (1 to 5) ratings: realism, prompt adherence, aesthetics, artifacts (6 fingers, distorted text). For TTS, MOS (Mean Opinion Score, 1 to 5). Use several raters, clear guidelines, and measure rater agreement. For VLMs, benchmarks (VQA, OCR, chart QA) and LLM-as-judge."
+    ],
+    "example": "Model A: FID 12.5, CLIP score 31.0. Model B: FID 9.8, CLIP score 27.5. B's images are more realistic (lower FID), but A matches the prompt better (higher CLIP score). Human eval: 200 prompts side by side, with 3 raters each. A gets 58 percent preference. If prompt adherence matters for the product, choose A. Compare with the same seed, steps, and guidance scale; otherwise it is not fair.",
+    "keyPoints": [
+      "FID = the distance between two distributions of Inception features. Lower is better. It needs thousands of images.",
+      "CLIP score = image-prompt cosine similarity. Higher = matches the prompt better.",
+      "Use FID (realism and diversity) and CLIP score (alignment) together.",
+      "Human eval: side-by-side, Likert, MOS. Keep the settings the same when comparing."
+    ]
+  },
+  "trustworthy-multimodal": {
+    "analogy": "If a wedding photographer put your wedding photos in an advertisement without asking you, that would be wrong. The same goes for AI training data. A deepfake is like forging someone's signature. A watermark or C2PA is like the security thread in a rupee banknote, used to check whether it is real or fake.",
+    "body": [
+      "Images, voice, and video are personal data. A face or a voice is biometric data: it can identify a person. Before using someone's photos or voice for training data, get their consent, tell them why it will be used, and remove it if they ask (opt-out). There are laws like Sri Lanka's Personal Data Protection Act (No. 9 of 2022) and Europe's GDPR. Blur faces, vehicle number plates, and NIC numbers (Sri Lanka's national identity card numbers) in datasets. Also be careful with copyrighted artworks.",
+      "Deepfakes and voice cloning: using fake video or audio to make a politician say something they never said, calling a bank and committing fraud with a voice clone, or creating obscene images of someone without their consent. Protection methods: invisible watermarks (for example Google SynthID), C2PA content credentials (signed metadata saying where the image came from), deepfake detectors, verified consent from the owner of the voice for voice cloning, and safety classifiers and prompt filters.",
+      "Bias in image generation: because training data comes from the internet, models learn stereotypes. For the prompt 'a doctor', it very often shows men with white skin. For 'a nurse', women. Sri Lankan and South Asian faces, clothing, and environments are under-represented, or shown as stereotypes. ASR models make more mistakes on Sinhala, Tamil, and regional accents. Ways to reduce this: dataset audits (demographics), balanced and diverse data, fairness evaluation (metrics by group), red-teaming, and human review.",
+      "Trustworthy AI principles (which NVIDIA also emphasizes): privacy, safety and security, transparency (state model cards and data sources), non-discrimination (fairness), and accountability. Put NeMo Guardrails, safety checkers, and content moderation models into the production pipeline."
+    ],
+    "example": "An image model generated 100 images from the prompt 'a Sri Lankan software engineer'. Audit: 92 were men and 8 were women. That is not the real ratio in the industry. Fix: prompt augmentation (vary gender and age), balance the fine-tuning data, and audit again. For a voice bot: written consent from the voice actor, with limits on time and use, and a watermark in every generated audio clip.",
+    "keyPoints": [
+      "Faces and voice = biometric personal data. Consent, opt-out, blurring, PDPA and GDPR.",
+      "Deepfakes and voice cloning: watermarks (SynthID), C2PA, detectors, verified consent.",
+      "Image generation bias: stereotypes and under-representation. Audits, balanced data, red-teaming.",
+      "Transparency (model cards), safety filters, NeMo Guardrails, human review."
+    ]
+  },
+  "sinhala-receipt-app": {
+    "analogy": "This is like the aunt at home who 'keeps the household accounts'. She collects the bills and puts them in a file (storage). As soon as you ask, she pulls out the relevant bills (retrieval), does the sums (a tool), and tells you in Sinhala (generation). She never shows those bills to anyone else (privacy).",
+    "body": [
+      "The idea: a 'bill assistant'. A user takes a photo of a Keells or Cargills receipt (two big Sri Lankan supermarket chains), a CEB electricity bill or a water bill, or a Sinhala or English document. Then they ask in Sinhala or English (by typing or speaking): 'How much is this month's electricity bill?', 'How much did I spend on vegetables?' The app answers in Sinhala, and by voice if needed.",
+      "Components: (1) Capture and preprocessing: deskew, crop, increase contrast, normalize resolution. (2) Understanding: OCR (Tesseract has a Sinhala 'sin' model) plus an LLM, or a VLM directly ('Turn this receipt's items, prices, total, and date into JSON'). (3) Validation: does the sum of the items equal the total, and is the date format right? (4) Storage: into a JSON database, plus text or caption embeddings into a vector database (Milvus or pgvector), with user ID metadata. (5) Q and A: multimodal RAG: embed the question, retrieve the relevant receipts, give them to the LLM, and answer in Sinhala. Do the arithmetic (the sums) with a Python tool, not by giving it to the LLM.",
+      "(6) Voice (optional): Whisper ASR (Sinhala), then the LLM, then Sinhala TTS. (7) Serving: a Triton ensemble or NIM microservices, on a GPU. (8) Guardrails and privacy: receipts contain names, card numbers, and addresses. Mask PII, encrypt, get user consent, and provide an option to delete data. (9) Evaluation: label a test set of 200 receipts by hand, and measure field accuracy (is the total right?), Sinhala ASR WER, Q and A accuracy, and latency."
+    ],
+    "example": "The user has 30 receipts. The question: 'How much did I spend at supermarkets in July?' A date filter (July) plus a vector search ('supermarket') finds 6 receipts: Rs. 4,250 + 3,180 + 6,720 + 2,940 + 5,105 + 3,805. The Python tool adds them up to Rs. 26,000. The LLM's answer, in Sinhala: 'In July you spent 26,000 rupees at supermarkets. The biggest bill was Rs. 6,720 on July 14.' Latency targets: VLM extraction under 3 seconds, Q and A under 2 seconds.",
+    "keyPoints": [
+      "Pipeline: photo, preprocess, OCR or VLM, JSON validation, database plus vector database, RAG Q and A, then optionally TTS.",
+      "Do the arithmetic with a tool, not with the LLM.",
+      "Sinhala support: Tesseract 'sin', Whisper Sinhala, Sinhala TTS. Test the quality.",
+      "Privacy: PII masking, encryption, consent, a delete option.",
+      "Serving: Triton ensemble or NIM. Eval: field accuracy, WER, latency."
+    ]
+  }
+}

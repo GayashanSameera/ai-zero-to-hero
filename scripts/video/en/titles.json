@@ -1,0 +1,22 @@
+{
+ "ivf-pq-quantization": "IVF, Product Quantization and Vector Compression",
+ "filtering-access-security": "Metadata Filtering, Multi-tenancy and RAG Security",
+ "agentic-and-graphrag": "Agentic RAG and GraphRAG (In Practice)",
+ "sinhala-english-rag": "Beyond the Exam: Building a Sinhala / English Bilingual RAG System",
+ "what-is-multimodal": "What Is Multimodal? Types of Modality",
+ "modality-to-tokens": "Turning Every Modality into Tokens and Embeddings",
+ "multimodal-architectures": "Multimodal Architectures: Dual Encoders, Fusion and VLMs",
+ "transfer-learning-freezing": "Transfer Learning and Freezing Encoders",
+ "unet-deep-dive": "U-Net in Depth: Encoder-Decoder, Skip Connections, Autoencoder and Diffusion Denoiser",
+ "text-to-image-pipeline": "The Text-to-Image Diffusion Pipeline from Start to Finish",
+ "image-editing-controlnet": "Image Editing: Image-to-Image, Inpainting, Outpainting and ControlNet",
+ "speech-and-audio": "Speech and Audio: ASR (Whisper), TTS and Audio Generation",
+ "video-generation": "Video Generation: A High-Level Overview",
+ "multimodal-data-prep": "Multimodal Data Preprocessing and Data Quality Across Modalities",
+ "multimodal-rag": "Multimodal RAG, Vector Databases and Python NLP Packages",
+ "attention-maps-data-analysis": "Data Analysis: Attention Maps, Cross-Attention Visualization and Data Mining",
+ "frameworks-nemo-triton": "PyTorch vs TensorFlow, NVIDIA NeMo and Triton (Multimodal Pipelines)",
+ "multimodal-evaluation": "Multimodal Evaluation: FID, CLIP Score and Human Evaluation",
+ "trustworthy-multimodal": "Trustworthy Multimodal AI: Ethics, Privacy, Consent, Deepfakes and Bias",
+ "sinhala-receipt-app": "And More: Building a Sinhala/English Multimodal App from Start to Finish"
+}

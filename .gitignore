@@ -2,3 +2,5 @@ node_modules
 dist
 .env.local
 .superpowers/
+videos/
+__pycache__/

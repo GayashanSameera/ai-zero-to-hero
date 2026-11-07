@@ -1,0 +1,117 @@
+{
+  "mcp-resources-community-custom": {
+    "analogy": "Think of a library. The catalog is like resources, and the counter where you borrow books is like tools. By checking the catalog, you can find out exactly which book you need, so you don't have to walk past twenty shelves looking for it. For common needs like Jira, you go to a shop that has already built what you need (that's a community server). For your family's special secret recipe, you make it yourself (that's a custom server).",
+    "body": [
+      "An MCP server can offer two main things. Tools are actions, such as lookup_order and process_refund; they actually do something. Resources are readable content catalogs, such as issue summaries, a documentation hierarchy, or a database schema.",
+      "Resources let the agent quickly learn \"what is available here\", so it needs fewer exploratory tool calls. For example, if the index of refund policy documents is exposed as a resource, the agent can look at it and fetch the relevant document directly.",
+      "Community versus custom: for common integrations like Jira, use a community MCP server that was built for exactly that purpose, rather than building a new one. For workflows unique to your team, such as internal processes, build a custom server.",
+      "When you write a tool in a custom server, the docstring becomes the tool description. It should state the purpose, the input format, and when the tool should not be used. A timeout should be returned as isError and marked transient, while an order not being found is a normal result. Don't send all 40 fields in a tool result; return only the ones that are needed (Domain 5.1)."
+    ],
+    "example": "A support MCP server has the tool lookup_order, the tool process_refund, and the resource catalog://refund-policies, which is the index of the policy documents. The agent first reads the resource and finds the relevant policy. If it also needs to work with Jira tickets, you add a community Jira server.",
+    "keyPoints": [
+      "Tools are actions; resources are readable content catalogs (they reduce exploratory calls).",
+      "Community server = common integrations (Jira); custom = team-specific workflows.",
+      "Docstring = tool description. Timeout = isError; \"not found\" = normal result."
+    ]
+  },
+  "builtin-tools-exploration": {
+    "analogy": "Imagine finding your way around a new village. Grep is like searching for every signboard that contains the word \"river\" (the content). Glob is like finding every signboard named \"Main Road\" (the name). Read is reading one signboard in full. Walking the whole village at once would wear you out, so you go from junction to junction.",
+    "body": [
+      "Claude Code's built-in tools: Grep searches for a pattern inside file contents (for example, the callers of a function, or an error message). Glob searches by file name or path pattern (for example, **/*.test.tsx). Read reads a whole file. Write writes a whole file. Edit finds a unique piece of text and makes a targeted change. Bash runs shell commands, such as running tests.",
+      "Grep versus Glob: Grep searches inside the content. Glob searches by name or path. \"Find the *.spec.ts files\" is a job for Glob. \"Find where this function is called\" is a job for Grep.",
+      "If Edit cannot find a unique match for its text (the same text appears in several places, or nowhere at all), the fallback is to use Read to get the file and then Write to write the whole file.",
+      "Learn an unfamiliar codebase step by step: use Grep to find the entry points, then use Read to follow the imports. Don't read every file at once, because that fills up the context. When tracing through wrapper modules, first find the exported names, then Grep for each name."
+    ],
+    "example": "Task: \"Trace the refund flow.\" Grep for \"process_refund\" to find the entry point file. Read that file and you see its imports. Read those step by step. Where is the tests file? Glob \"**/*refund*.test.*\". To change a variable, use Edit; if Edit fails because the text appears in several places, use Read plus Write.",
+    "keyPoints": [
+      "Grep = content; Glob = file name or path pattern.",
+      "Read/Write = the whole file; Edit = a targeted change using unique text.",
+      "If Edit fails, fall back to Read + Write.",
+      "Explore step by step: Grep for entry points, then Read the imports. Don't read everything at once."
+    ]
+  },
+  "scenario-customer-support-agent": {
+    "analogy": "Think of a bank branch counter: the system won't open an account until the customer shows their ID. That gate is enforced in code. Simply telling the staff \"be careful about security\" is not enough.",
+    "body": [
+      "Setup: a support agent built with the Agent SDK. MCP tools: get_customer, lookup_order, process_refund, escalate_to_human. The goal is 80% or higher first-contact resolution. Domains 1, 2 and 5. In the exam, underline a goal like \"80% FCR\" and check whether the answer fits it.",
+      "Pattern 1 (tool order problem): \"12% of the time it skips get_customer and issues the wrong refunds.\" Answer: a programmatic prerequisite that blocks lookup_order and process_refund until a verified customer ID has been obtained. Rule 3 (a mandatory rule belongs in code). Prompts and few-shot examples are probabilistic; a routing classifier is not relevant to the problem.",
+      "Pattern 2 (choosing the wrong tool): \"It calls get_customer for order questions; the descriptions are minimal.\" Answer: write detailed tool descriptions (inputs, examples, boundaries). Rule 2 (simple first step) and Rule 1 (the root cause is the descriptions).",
+      "Pattern 3 (escalation, Domain 5): it escalates simple cases and handles complex ones itself. Answer: explicit escalation criteria plus few-shot examples (Rule 4). Self-reported confidence and sentiment are not reliable. If the customer asks for a human, escalate immediately. If several customers match, ask for an additional identifier. (The $500 refund hook is covered in Task 1.5.)"
+    ],
+    "example": "Question: \"The agent issues refunds without verifying identity 12% of the time. What is the best first step?\" Options: (A) strengthen the system prompt, (B) add few-shot examples, (C) add an intent routing classifier, (D) add a programmatic gate that blocks process_refund and lookup_order if there is no verified ID. The answer is D. A and B are probabilistic; C doesn't solve the problem.",
+    "keyPoints": [
+      "Identity and money rules = a hook or gate (Rule 3).",
+      "Wrong tool chosen = fix the descriptions (Rules 2 and 1).",
+      "Escalation = explicit criteria plus few-shot examples, not sentiment or confidence (Rule 4).",
+      "If the customer asks for a human, escalate quickly; if the policy is silent, escalate; if there are several matches, ask for an identifier."
+    ]
+  },
+  "scenario-multi-agent-research": {
+    "analogy": "In a newsroom, the editor (the coordinator) hands out assignments to the reporters. If the editor only assigns the \"culture\" section, the newspaper will be missing sections even if the writers do flawless work. The fault lies in how the editor divided up the sections.",
+    "body": [
+      "Setup: a coordinator divides work among search, document-analysis and synthesis subagents, and produces cited reports. Domains 1, 2 and 5.",
+      "Pattern 1 (incomplete report): a report on \"creative industries\" covers only visual arts, and the subagents all worked correctly. Answer: the coordinator's decomposition was too narrow. Rule 1 (root cause). Wrong: blaming the subagents.",
+      "Pattern 2 (subagent timeout): Answer: structured error context (failure type, the attempted query, partial results, alternatives). Rule 5. Wrong: a generic status, an empty success, or stopping the whole workflow.",
+      "Pattern 3 (verification round trips during synthesis): give the synthesis agent a scoped verify_fact tool for the simple 85% of cases, and send the complex 15% through the coordinator. This is Rule 6 (least privilege), applied without making access too broad. Wrong: giving it all the tools, batching, or caching.",
+      "Pattern 4: if a subagent lacks information, you must provide it in the subagent's prompt yourself (it is not inherited). If subagents are slow, make several Task/Agent calls in a single response so they run in parallel."
+    ],
+    "example": "Question: \"The report covers only 1 of 4 topics. The subagent logs look fine.\" Answer: broaden the coordinator's decomposition. Wrong: \"make the search subagent's prompt longer\" or \"change the synthesis agent\", because those parts are not where the root cause is.",
+    "keyPoints": [
+      "If the logs show the root cause is the coordinator, ignore answers that change other parts (Rule 1).",
+      "Pass errors forward in a structured way (Rule 5).",
+      "Give the synthesis agent a scoped verify_fact tool (Rule 6).",
+      "Parallel = several tool calls in the same response."
+    ]
+  },
+  "scenario-developer-productivity": {
+    "analogy": "You move into a new house and look for the kitchen scissors. Glob is finding the room by its name, \"kitchen\". Grep is searching inside the rooms for things labelled \"scissors\". You don't go and look in every room at once.",
+    "body": [
+      "Setup: an agent that helps you understand unfamiliar codebases. It has built-in tools (Read, Write, Bash, Grep, Glob) and MCP. Domains 2, 3 and 1.",
+      "Pattern 1 (finding files): \"Find all the test files\" means Glob. \"Find where this function is called\" means Grep. The exam will offer an answer where Grep and Glob are swapped. The rule: name or path = Glob, content = Grep.",
+      "Pattern 2 (Edit fails): there is no unique text, so use Read plus Write. Pattern 3 (large codebase): explore step by step (Grep for entry points, then Read the imports); don't read everything at once. If, in a long session, the agent starts talking about \"typical patterns\", use scratchpad files or subagents (Domain 5, Task 5.4).",
+      "Pattern 4 (the MCP tool is ignored): the agent uses Grep because the MCP tool's description is weak. Answer: improve the MCP tool's description (Rule 2). Pattern 5: a server for the whole team goes in .mcp.json; one only for you goes in ~/.claude.json; tokens go in ${ENV}."
+    ],
+    "example": "Question: \"Find all the *.test.tsx files in the repo. Which tool?\" The answer is Glob \"**/*.test.tsx\". Grep (a content search) and Bash find are not exactly wrong, but the built-in tool that fits the purpose is Glob. \"Where does the auth module start?\" Grep for the entry point, then Read the imports.",
+    "keyPoints": [
+      "Glob = name or path; Grep = content.",
+      "Edit fails → Read + Write.",
+      "Explore incrementally; don't read everything at once.",
+      "MCP tool not being used → fix its description.",
+      "Team = .mcp.json; personal = ~/.claude.json; secrets = ${ENV}."
+    ]
+  },
+  "six-answer-rules-fake-features": {
+    "analogy": "It's like the multiple-choice questions on the A/L paper (Sri Lanka's Advanced Level exam): answers like \"all of the above\" are suspicious. The correct answer is usually the simplest one that speaks directly to the problem.",
+    "body": [
+      "CCAR-F questions sit inside a scenario and ask for the \"most effective\" option, the \"first step\", or the \"root cause\". Six rules come up again and again:",
+      "1. Fix the root cause. If the problem lies in a different agent or tool, changing the other parts is wrong. 2. Take the simplest, proportionate first step. \"Train a classifier\" or \"build a routing layer\" is usually wrong. 3. Mandatory rules belong in code (hooks, gates). 4. Use explicit criteria plus few-shot examples (not \"be careful\" or \"only when highly confident\"). 5. Don't lose information: pass errors, partial results, sources, dates and conflicting values forward in a structured way. 6. Least privilege.",
+      "Answers you should eliminate: a bigger model or context window; \"be careful\"; uncalibrated self-reported confidence or sentiment; anything that hides errors or stops the whole workflow because of one error; anything that puts extra burden on developers.",
+      "Features that don't actually exist (distractors): a CLAUDE_HEADLESS environment variable, a --batch flag, a commands array in .claude/config.json. If you see something like that, it's good to treat it as wrong straight away, but if you're unsure, practise by actually using Claude Code and the API.",
+      "Where these show up in the domains: Task 1.1 (stop_reason), 1.4 and 1.5 (hooks = Rule 3), 2.1 (descriptions = Rule 2), 2.2 (structured errors = Rule 5), 2.3 (least privilege = Rule 6), 1.2 (coordinator = Rule 1)."
+    ],
+    "example": "Question: \"The CI job hangs waiting for input.\" Options: CLAUDE_HEADLESS=true, a --batch flag, claude -p, redirecting stdin from /dev/null. Eliminate the two features that don't exist (CLAUDE_HEADLESS and --batch). The correct answer is claude -p (non-interactive mode). (Domain 3 is covered in detail in a separate phase.)",
+    "keyPoints": [
+      "6 rules: root cause, simple first step, code for mandatory rules, explicit criteria, no info loss, least privilege.",
+      "Eliminate over-engineered answers (classifier, routing layer), a bigger model, and \"be careful\".",
+      "CLAUDE_HEADLESS, --batch, and a commands array in .claude/config.json are features that don't exist.",
+      "About 2 minutes per question: underline the scenario's goal and mark keywords like \"first step\" and \"root cause\"."
+    ]
+  },
+  "aws-architect-mapping": {
+    "analogy": "You already put API Gateway, IAM and retries around your microservices. An agent is just another service like that: the loop is the orchestrator, hooks are the policy or authorizer, MCP is the service interfaces, and structured errors are the error contract.",
+    "body": [
+      "Since you're an AWS tech lead, let's map these ideas onto your architecture. What follows is a mapping to guide your thinking; the exam has no AWS specifics (they're not part of CCAR-F), but it will help with your designs. Verify specific service features against the current AWS docs.",
+      "The agent loop (the stop_reason loop) is your own code. You can run it in Lambda, ECS/Fargate, or an EKS service. The model call goes through the Claude API, or to Claude models via Bedrock (the Bedrock Converse API also supports tool use, but verify the exact field names in the current docs). What matters is that the loop lives in your service: it's your code that checks stop_reason.",
+      "Hooks (PreToolUse and PostToolUse) are an in-process policy layer in your service: a refund limit, an identity gate. They're similar to an API Gateway authorizer, but sit close to the agent's tool call. Use business-rule hooks for these problems rather than reaching for IAM or policy every time. Least privilege (Rule 6) works just like IAM least privilege: give an agent 4 to 5 tools, and give each tool scoped credentials.",
+      "MCP servers are the service boundary that exposes your tools. Don't write secrets in .mcp.json; use ${ENV}, just as in production you would inject them from Secrets Manager or Parameter Store. Structured errors (isError plus isRetryable) are the API error design you already know (retryable 5xx versus 4xx). Sessions correspond to the idea of saving the conversation or a summary in a state store such as DynamoDB (see Phase 19, deployment-state-durability).",
+      "Observability: routing all traffic through the coordinator makes it easy to do tracing in one place, as with CloudWatch or X-Ray. See agent observability in Phase 19. The decision about where to host (Bedrock, the API, or self-hosting) is outside the CCAR-F scope, but it matters to you as an architect."
+    ],
+    "example": "Support agent: the coordinator loop runs in an ECS service. The process_refund MCP server is an internal service; the PreToolUse hook (the $500 limit) lives inside your service. Tool credentials follow least privilege. Timeouts are returned as structured transient errors. The session summary is stored in DynamoDB (this is a design idea, not an exam topic).",
+    "keyPoints": [
+      "The loop and hooks live in your service code; only Claude's model call goes through the API or Bedrock.",
+      "Hooks = the policy layer; IAM-style least privilege = 4 to 5 tools.",
+      "Structured errors = the retryable/non-retryable API contract you already know.",
+      "AWS service specifics are not in the exam scope; verify them in the docs."
+    ]
+  }
+}

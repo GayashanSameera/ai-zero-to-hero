@@ -1,0 +1,263 @@
+{
+  "tool-use-json-schema": {
+    "analogy": "Imagine an application form where the \"NIC number\" (Sri Lanka's National Identity Card number) is made mandatory, or required. If you give that form to someone who has no NIC, they'll write down some made-up number. If the form says \"leave blank if you don't have one\" (nullable), you only get true answers. And if the dropdown has an \"Other (please specify)\" option, the form doesn't break when a new kind of answer comes along.",
+    "body": [
+      "The most reliable way to require output that matches a schema is to define a tool with a JSON Schema input_schema and have Claude call it. This prevents JSON syntax errors, but not semantic errors such as a total that does not match line items or a value placed in the wrong field. Validate those separately.",
+      "If a field that may be absent from a document is required, the model may fabricate a value. Make it nullable, such as \"type\": [\"string\", \"null\"]. For enums, include \"unclear\" for ambiguous cases and \"other\" plus a detail string when new categories may appear. Put date and number normalization rules in the prompt.",
+      "The API defines `tool_choice` modes including `auto`, `none`, `any`, and a named `tool`. Support is model- and thinking-mode-specific: current Claude Opus 5.5, Sonnet 5.5, Fable 5.1, and Mythos 5.1 reject `any` and named forced-tool choices. Where forced choice is unsupported, use `auto` with strict tools for schema-valid calls, or `output_config.format` when the response itself must match a JSON schema. Always check the selected model’s compatibility table.",
+      "Tempting wrong answers include making every field required (which can encourage fabricated values), assuming schema validity means factual correctness, or forcing a tool without checking model compatibility. Structured outputs constrain shape, not evidence or truth."
+    ],
+    "example": "An invoice has no due_date. With a schema where the field is required, the model invents \"2026-12-31\" (a fabricated value). With a nullable schema, you get due_date: null. If the category only allows \"goods\" or \"services\", there's no correct value for \"an airline ticket fee\". Adding \"other\" plus category_detail: \"airfare\" lets you handle it. If you have three schemas, for an invoice, a receipt and a contract, and you don't know which kind of document it is, use tool_choice: any.",
+    "keyPoints": [
+      "Strict tool use or structured outputs reduce schema errors; you still have to handle refusals, max-token truncation and documented exceptions, and semantic errors can still occur.",
+      "Fields that might be missing = nullable ([\"string\",\"null\"]); if you make them required, the model fabricates values.",
+      "Enums: include \"unclear\" plus \"other\" with a detail string. Put date and number normalization rules in the prompt.",
+      "`tool_choice` support depends on the selected model; current 5.5 models reject `any` and named forced-tool modes, so check compatibility and use strict tools or structured outputs as appropriate."
+    ]
+  },
+  "validation-retry-loop": {
+    "analogy": "On a bank cheque, if the figure says Rs. 25,000 and the words say \"twenty-five thousand\", there's no problem. If the figure says 25,000 but the words say \"thirty thousand\", the teller sends it back saying \"these two don't match\". That specific feedback is what gives a retry its power. But if the account number isn't written on the cheque at all, sending it back again won't help; you need to ask the customer.",
+    "body": [
+      "You validate an extraction (with Pydantic, JSON Schema, or business rules). If it fails, the follow-up request includes the original document, the failed extraction, and the specific validation errors. The model then fixes its own mistakes (self-correction). What matters is not saying \"try again\", but saying exactly what went wrong.",
+      "Retry works for format mismatches and structural errors. It doesn't work when the information isn't in the document at all (for example, it's in a different document). In that case, no number of retries will give the model anything to find; the right answer is to return null and send it to human review. The loop must have a maximum retry limit.",
+      "Self-check fields: extract both calculated_total (the total the model adds up from the line items) and stated_total (the total written on the document) and compare them; you can also add a conflict_detected boolean. If review findings have a detected_pattern field, they record which code construct triggered each finding; you can then analyse the patterns developers often dismiss and improve the prompt.",
+      "The exam trap (wrong answers): retrying when the information isn't in the document, saying \"lower the temperature\", and a bare \"try again\" without the validation errors."
+    ],
+    "example": "The invoice line items are 1,200 + 3,450 + 850 = 5,500. The model read stated_total as 5,900 (the document actually said 5,500; the model misread a digit). Validation: |5,900 − 5,500| > 0.01, so it fails. The retry is given: \"stated_total (5,900) does not match the sum of the line items (5,500); re-read the document and fix only that field.\" Attempt 2 gets it right. But if the PO number isn't in the document (it's in a separate email), even three attempts won't change anything: return null and send it to human review.",
+    "keyPoints": [
+      "Give the retry: the original document + the failed extraction + the specific validation errors.",
+      "Retry works for format and structure errors. Retry doesn't work when the information isn't in the document.",
+      "calculated_total vs stated_total (+ conflict_detected) = a semantic self-check.",
+      "A detected_pattern field = for analysing the patterns developers dismiss."
+    ]
+  },
+  "message-batches-api": {
+    "analogy": "Compare taking the bus from Colombo to Kandy (synchronous: fast, but more expensive) with sending goods by lorry (batch: cheap, arrives when it arrives, and might take up to 24 hours). A stock report that isn't needed tonight goes by lorry. Medicine that's needed right now goes by bus.",
+    "body": [
+      "The Message Batches API is a way to submit many requests at once and collect the results later. The advantage: it costs 50% less than the standard price. The drawbacks: a batch can take up to 24 hours to process, and you can't send a new request and return a result in the middle of an interactive client-tool loop. Supported server-side features may vary, so check the current compatibility list. Requests and responses are matched by `custom_id`; don't rely on the output order.",
+      "Good use cases: overnight reports, weekly audits, nightly test generation (work nobody is waiting on). A bad use case: a blocking pre-merge check (work developers are waiting on); those go through the synchronous API. Latency is tolerable and you want lower cost = Batches.",
+      "SLA calculation: if results must arrive within 30 hours and a batch takes 24 hours, the gap between submissions could be at most 6 hours, but to leave room for collection time you submit every 4 hours (if a document misses a submit window, the maximum is 4 + 24 = 28 hours ≤ 30). Submitting every 12 hours gives 36 > 30, which is wrong.",
+      "Failures: resubmit only the ones that failed, identified by custom_id (for example, by chunking large documents). Refine the prompt on a small sample before running a large batch. Exam traps: using a batch for a pre-merge check, claiming there's an SLA, a --batch flag (doesn't exist), or ordering problems (there are none, because of custom_id)."
+    ],
+    "example": "Nightly: 10,000 invoices are extracted. If the standard cost is $100, the batch costs $50. SLA: results within 30 hours of the day the document arrives. Submitting every 4 hours, the worst case is: a document that missed a submit window waits 4 hours (4), then the batch takes 24 hours (24) = 28 ≤ 30. Submitting once a day gives 24 + 24 = 48 > 30. If 37 items in the batch fail, you resubmit only those, by their custom_id (doc-1042 ...).",
+    "keyPoints": [
+      "Batches: 50% cheaper, a 24-hour expiration window, not for interactive client-tool round trips, and results must be matched by `custom_id`.",
+      "Good: overnight, weekly, nightly. Bad: a blocking pre-merge check.",
+      "SLA of 30 hours + a 24-hour batch → submit every 4 hours (4 + 24 = 28 ≤ 30).",
+      "Resubmit only the failed ones, by custom_id; refine the prompt on a sample first."
+    ]
+  },
+  "independent-multi-pass-review": {
+    "analogy": "You can't see the spelling mistakes in a post you wrote yourself, because your brain reads what you meant to write. When someone else reads it, they spot them straight away. In the same way, a proofreader who checks 14 pages in one go gets tired by the last few pages; it's better to check page by page, and then do a separate check of how the pages connect.",
+    "body": [
+      "Self-review is weak, because the session that wrote the code remembers its own reasoning; thinking \"I did it this way for a reason\", it rarely questions those decisions. A separate Claude instance (without the generator's context) doing the review is better than self-review, and better than the same session reviewing with extended thinking turned on.",
+      "If you review a PR with many files in a single pass, attention gets spread thin (attention dilution): some files get a deep look, others get shallow comments, and findings contradict each other. The solution is multi-pass: local passes, one file at a time, followed by a separate cross-file integration pass (interfaces, data flow). A large context window doesn't solve this.",
+      "By having it report a confidence value with each finding, you can calibrate review routing (what goes to a human, what is automatic). Recall the calibration and LLM-as-a-judge topics from phase 11.",
+      "The exam trap (wrong answers): \"ask the same session to review its own output\", \"turn on extended thinking\", \"a model with a larger context window\", \"tell developers to make PRs smaller\" (puts the burden on developers), \"take a consensus of 3 runs\" (hides real bugs)."
+    ],
+    "example": "A PR has 14 files. Reviewed in one pass, it gives deep comments on 3 files, nothing on 8, and calls the same pattern a bug in file A but fine in file B. Instead: passes 1 to 14 (one local pass per file), then pass 15 (cross-file: the function signature changed in A; were the calls in B, C and D updated?). Have each finding report a confidence from 0 to 1; those above 0.8 become automatic comments, and those below go to human triage.",
+    "keyPoints": [
+      "Independent instance (without the generator's context) > self-review > extended thinking.",
+      "Multi-pass: per-file local passes + a separate cross-file integration pass.",
+      "A large context window doesn't solve attention dilution.",
+      "Have each finding report a confidence value and calibrate review routing."
+    ]
+  },
+  "case-facts-and-context-management": {
+    "analogy": "A bill from Keells (a Sri Lankan supermarket chain) is a long list. If you summarize it as \"bought a lot of things, the bill was high\", you lose the exact Rs. 4,350.75. A case facts block is like writing the bill's grand total and the key numbers on a separate sheet of paper and always keeping it right in front of you.",
+    "body": [
+      "The Claude API is stateless. It doesn't remember earlier requests. So every request must include the full conversation history. As the chat gets longer, you end up having to do progressive summarization. But a summary blurs exact numbers, dates and percentages (\"a refund of 89.40 dollars\" becomes \"some refund\"). The solution: keep the transaction facts (amounts, dates, order IDs, status) in a \"case facts\" block and send it, unsummarized, at the top of every prompt.",
+      "Lost in the middle: the model pays less attention to the middle part of a long input. The solution: put a summary of the key findings at the start, and organize the remaining detail with section headers. (Also see the context-window-behavior topic in phase 12.)",
+      "Tool results fill up the context: an order lookup may return 40 fields when you only need 5. Trim it down to the relevant fields before putting it in the context. In multi-agent systems, send the downstream agent structured data (key facts, citations, relevance scores) instead of the upstream agent's verbose reasoning.",
+      "The exam trap (wrong answers): \"use a model with a larger context window\", \"progressively summarize the whole chat\" (numbers get lost), and \"order the reports randomly\"."
+    ],
+    "example": "The chat is 60 messages long. After summarizing, all that's left is \"the customer asked for a refund\"; the $89.40 is lost, and the 2026-10-14 delivery date is lost. A case facts block (5 lines) is placed at the start of every request. The order lookup tool returned 40 fields; only the 5 needed ones (id, status, total, delivery_date, items) are kept and put into the context. That way 35 fields (about 87%) never enter the context.",
+    "keyPoints": [
+      "The API is stateless: send the full history with every request.",
+      "Numbers, dates and IDs = a case facts block (unsummarized, in every prompt).",
+      "Lost in the middle: key findings at the start + section headers.",
+      "Trim tool results (5 of 40 fields); send structured data to downstream agents."
+    ]
+  },
+  "escalation-triggers": {
+    "analogy": "If a customer tells a bank counter officer \"I want to see a manager\", the officer doesn't waste 20 minutes saying \"let me have a look first\"; they send the customer straight to the manager. But if an angry customer says \"the ATM swallowed my card\" and the problem can be solved right there at the counter, the officer doesn't send them to the manager.",
+    "body": [
+      "When should an agent escalate to a human? (1) When the customer explicitly asks for a human: do it quickly, without investigating first with \"let me take a look\". (2) When the policy is unclear or silent (for example, a competitor price match, where the policy says nothing). (3) When it can't make progress.",
+      "Don't escalate: simple standard cases (replacing a damaged item when there's a photo), or just because the customer is angry. If their problem can be solved, offer a solution first. If the tool returns several customers with the same name, don't guess and pick one; ask for an additional identifier such as an email or phone number.",
+      "Two proxies you shouldn't trust: sentiment analysis (anger is not the same as problem complexity) and a confidence score the model gives itself (1 to 10), which is not calibrated. The correct solution: explicit escalation criteria plus few-shot examples in the system prompt (see system-prompt-craft in phase 12).",
+      "The exam trap (wrong answers): \"escalate if the sentiment score is below -0.5\", \"escalate if confidence is below 7\", \"train an escalation classifier\" (over-engineering), \"pick the newest account\" (guessing)."
+    ],
+    "example": "Scenario: FCR (first-contact resolution) is 55%, and the goal is 80%. The logs show that simple \"damaged blender + photo\" cases get escalated, while the agent tries on its own to handle \"price match Store X's price\" cases (where there's no policy). Root cause: there are no criteria. Fix: add 3 triggers plus examples to the system prompt: \"Cracked blender, photo → resolve: replacement\", \"Match Store X's price → escalate: the policy only covers our own prices\", \"Give me a human → escalate right now\". A self-confidence threshold doesn't solve this.",
+    "keyPoints": [
+      "Escalate: an explicit request for a human (right away), a silent or unclear policy, being unable to make progress.",
+      "Don't escalate: simple standard cases, or anger alone. Offer a solution first.",
+      "Unreliable proxies: sentiment and self-reported confidence (1 to 10).",
+      "Several matches = ask for an additional identifier (no guessing). Fix = explicit criteria + few-shot."
+    ]
+  },
+  "error-propagation-coverage": {
+    "analogy": "When a courier can't deliver a parcel, they leave a slip saying \"nobody was home, I'll come back at 7 pm, and the nearest outlet where you can collect it is Kollupitiya\" (a neighbourhood in Colombo). That's structured. Just writing \"failed\", or falsely marking it \"delivered\", is far worse.",
+    "body": [
+      "In a multi-agent system, the way a subagent reports a failure is decisive. The good way is structured error context: the failure type, the query it tried, any partial results it got, and alternatives. That lets the coordinator recover (try another source, or carry on with the partial result).",
+      "Bad ways: a generic status like \"search unavailable\" (valuable context is hidden); sending a timeout as an empty success (the error is hidden, the report is incomplete, and nobody even knows); stopping the whole workflow because of one failure. An access failure is not the same as an empty result.",
+      "The subagent handles transient failures (timeouts) by retrying right there; only the ones it can't solve are sent to the coordinator, together with partial results and what it tried. The final report should have coverage annotations: which findings are well supported, and which topics have gaps because sources weren't available.",
+      "The exam trap (wrong answers): reporting the error as a success with \"no results found\", a generic error message, and stopping the work completely."
+    ],
+    "example": "A research report covers 5 topics. The search subagent timed out on topic 3. Bad: \"no results for topic 3\" (an empty success). The report contains nothing on topic 3 yet looks like a perfectly good report. Good: {\"failure_type\": \"timeout\", \"query\": \"AI adoption in Sri Lankan banks 2025\", \"partial_results\": [2 items], \"alternatives\": [\"try news sources\", \"narrow to 2025\"]}. The coordinator sees this and tries another source. The final report has an annotation saying \"Topic 3: partial coverage, a key source was unavailable\".",
+    "keyPoints": [
+      "Structured error: failure type, attempted query, partial results, alternatives.",
+      "Don't turn a timeout into an empty success. An access failure is not an empty result.",
+      "The subagent handles transient errors itself; only the others go up.",
+      "Coverage annotations in the final report: well-supported topics vs topics with gaps."
+    ]
+  },
+  "large-codebase-context": {
+    "analogy": "When you study for an exam, you don't keep everything in the big textbook in your head. You write the important points in a notebook (a scratchpad), you ask a friend (a subagent) to read a chapter and give you a summary, and when you finish a chapter you make a one-page summary. If there's a power cut, you check a checklist (a manifest) to see where you left off.",
+    "body": [
+      "In a long exploration session, the context degrades: instead of the specific classes it found earlier, Claude starts talking in general terms about \"typical patterns\". The reason is that the context has filled up, so the older specific details get blurred.",
+      "There are four tools for this: (1) Scratchpad files: write key findings to a file and read them back later. (2) Subagent delegation: questions like \"find all the test files\" or \"trace the refund flow\" go to subagents; the main agent only does high-level coordination. (3) Phase summaries: when a phase ends, make a summary and give it to the subagents in the next phase. (4) /compact: the command that compresses the context in a long session.",
+      "Crash recovery: every agent exports its state to a known location (state files). When the coordinator resumes, it loads a manifest (what's finished, what's in progress, and where the state files are).",
+      "The exam trap (wrong answers): \"keep everything in one long session\", \"a larger context window\", and restarting the session without saving anything."
+    ],
+    "example": "You need to add tests to the billing module. The main agent sends work to 2 subagents: A, \"find and list all the test files inside billing/\", and B, \"trace the refund flow\". Each returns a 15-line summary. The main agent writes them into state/findings.md. If the session crashes, the manifest shows: completed = [map-structure, tests-for-invoice.py], in_progress = tests-for-refund.py. Work starts again from exactly that point.",
+    "keyPoints": [
+      "Long session = context degradation (talking about \"typical patterns\").",
+      "Scratchpad files, subagent delegation, phase summaries, /compact.",
+      "Crash recovery: agents export their state; the coordinator loads a manifest.",
+      "A larger context window or one long session is not the answer."
+    ]
+  },
+  "calibration-stratified-sampling": {
+    "analogy": "Even if a whole school grade averages 97 marks, if maths alone is at 60, you only see the problem when you look subject by subject. Stratified sampling means picking a few students at random from every class and checking them.",
+    "body": [
+      "97% overall accuracy is not necessarily a good result; it can hide poor results for particular document types or fields. So look at accuracy separately by document type and by field.",
+      "Stratified random sampling: divide the documents into types (strata) and take a random sample from each one, including from the high-confidence extractions. Then you can measure the real error rate and discover new error patterns you didn't expect. If you skip checking the high-confidence ones, you'll never see the mistakes in them.",
+      "Get field-level confidence scores, and calibrate their thresholds using a labeled validation set (you can't trust uncalibrated self-reported confidence; see the calibration topic in phase 11). Send items with low confidence or conflicting sources to human review; since reviewers are limited, do it by priority (the riskiest ones first).",
+      "The exam trap (wrong answers): \"it's 97%, so stop reviewing now\", \"look only at uncalibrated self-reported confidence\", \"sentiment analysis\"."
+    ],
+    "example": "1,000 documents: 800 typed invoices (99.5% correct = 796) and 200 handwritten receipts (85% correct = 170). Overall = (796 + 170) / 1000 = 96.6% ≈ 97%. Looks good. But 15% of the handwritten receipts (30 items) are wrong. Looking by type reveals the problem. You then take another sample from that type, including the high-confidence ones. At field level: the total field is 99% and the date field is 88%; you raise the threshold only for the date field and send the low-confidence ones to human review.",
+    "keyPoints": [
+      "97% overall accuracy hides segments. Look by document type and by field.",
+      "Stratified random sampling (including high-confidence items) = to measure the error rate and find new patterns.",
+      "Field-level confidence + calibrate thresholds with a labeled validation set.",
+      "Low confidence or conflicting sources → human review, by priority."
+    ]
+  },
+  "provenance-conflicting-sources": {
+    "analogy": "One newspaper says \"Sri Lanka's population is 22 million\", and another says \"23 million\". Both can be true: they're data from two different years. A good journalist writes both, labelled \"(2022 census)\" and \"(2024 estimate)\". They don't quietly cut one out.",
+    "body": [
+      "When you summarize, the link between a claim and its source gets lost. So ask subagents for a structured claim–source mapping: claim, source_url or document, excerpt, published_date, and conflicts_with (if it clashes with another claim). Then the synthesis agent can show a source for every number.",
+      "If two reliable sources give different numbers, don't pick one; annotate both with their sources. Ask for publication or collection dates, because a difference caused by data from different times (2023 vs 2025) is not a contradiction.",
+      "In the report, separate well-established findings from contested findings. Match the format to the content: financial data = tables, news = prose, technical content = lists.",
+      "The exam trap (wrong answers): silently picking one value when there's a conflict, such as \"the highest value\" or \"the most recent\", and summarizing without sources. This breaks rule 5 (don't lose information)."
+    ],
+    "example": "Claim: \"35% studios used generative AI in 2025\". Source A (published 2025-11-03) says 35%. Source B (published 2024-06-10, with 2023 data) says 18%. Instead of silently picking one: \"2023: 18% (Source B, 2024-06), 2025: 35% (Source A, 2025-11)\". Because of the dates, these aren't a contradiction; they're a trend. If sources A and C said 35% vs 28% for the same year, that's a real conflict: put both, with their sources, in the report's \"contested\" section.",
+    "keyPoints": [
+      "Ask subagents for claim–source mappings (URL, document, excerpt, date).",
+      "Conflict: annotate both with their sources; don't silently pick one.",
+      "Ask for dates: a difference in time is not a contradiction.",
+      "Separate well-established from contested; financial = tables, news = prose, technical = lists."
+    ]
+  },
+  "scenario-code-generation": {
+    "analogy": "This is like deciding whether the home wifi password goes on a notice stuck up in the kitchen (project) or in a note on your own phone (user). When a guest comes over, they get it from the notice.",
+    "body": [
+      "Scenario: a team uses Claude Code for code generation, refactoring and debugging. They use CLAUDE.md, slash commands and plan mode. Questions in this scenario are usually configuration decisions, such as \"which scope, which file?\"",
+      "Five question patterns: (1) \"All developers need the /review command\" → .claude/commands/ in the repo (Rule 1: the root cause is scope; ~/.claude/commands/ is personal, and a commands array in .claude/config.json is a feature that doesn't exist). (2) \"Monolith to microservices, dozens of files\" → plan mode first (Rule 2: proportionate; direct execution means rework). (3) \"Test files are scattered across the codebase, with the same conventions\" → .claude/rules/ + a paths glob (Rule 2: the simplest option, not a directory CLAUDE.md in every folder). (4) \"CLAUDE.md is 900 lines long\" → topic files in .claude/rules/. (5) \"Change the team skill just for me\" → a personal variant with a different name in ~/.claude/skills/.",
+      "The Domain 5 part: if the context degrades during a long refactor session, use a scratchpad + subagents + /compact. If 30 of the 40 files analysed the previous day have changed today (stale tool results) → start a new session with a structured summary of the earlier findings (Rule 5: pass information forward in a structured way).",
+      "A quick way to decide: if the question has words like \"team\" or \"everyone\", it's project scope (Git); \"only me\" means user scope (~). \"Only some files\" means a paths glob. \"Long output\" means context: fork."
+    ],
+    "example": "Sample question: \"New developers on the team can't get the custom /deploy-check command. Someone has a ~/.claude/commands/deploy-check.md on their laptop.\" Correct: move it into the repo at .claude/commands/deploy-check.md and commit it. Wrong options: \"tell everyone to copy the file\" (manual), \"write it in CLAUDE.md\" (that's instructions, not a command), \"a commands array in .claude/config.json\" (a feature that doesn't exist). Rule 1 plus the least change.",
+    "keyPoints": [
+      "Team = project scope (Git). Only me = user scope (~).",
+      "Scattered files = paths glob rules. Long CLAUDE.md = .claude/rules/. Long output = context: fork.",
+      "Large multi-file change = plan mode; a clear single-file change = direct.",
+      "Choose the simplest scope that fits the root cause (Rules 1 and 2)."
+    ]
+  },
+  "scenario-cicd": {
+    "analogy": "The CI review robot is like an auditor who checks the stock in your shop. If they stamp \"wrong\" on every single bill (false positives), you stop listening to them. You only trust them once they've been given rules and examples, as in \"here's how to recognise a wrong bill\".",
+    "body": [
+      "Scenario: automated code review, test generation, PR feedback, and reducing false positives. Both Domain 3 (claude -p, CI config) and Domain 4 (prompts, batch, multi-pass) come up here.",
+      "Six question patterns: (1) \"The CI job hangs waiting for input\" → claude -p (eliminate the non-existent CLAUDE_HEADLESS and --batch, and the /dev/null workaround; Rule 2). (2) \"Findings need to be machine-readable\" → --output-format json + --json-schema. (3) \"Some findings are wrong and developers ignore them\" → explicit categorical criteria + few-shot; if needed, temporarily disable the category (Rule 4). (4) \"The manager says to put both the pre-merge check and the overnight report on Batch\" → only the overnight report goes to batch; the pre-merge check stays synchronous (the Batches API has no SLA; there's no ordering problem because of custom_id). (5) \"Reviews of 14 files are inconsistent\" → per-file passes + a cross-file integration pass (a big context, telling them to shrink the PR, and consensus are all wrong). (6) \"Duplicate comments or duplicate tests\" → give prior findings or existing tests in the context (Rule 5).",
+      "Don't do the review in the same session that wrote the code: use a separate, independent instance. Add a detected_pattern field to examine how often findings get dismissed.",
+      "Quick rule: developers are waiting = synchronous; otherwise, and you want it cheaper = Batches. The deciding rules: 2 (simple), 4 (explicit criteria), 5 (information)."
+    ],
+    "example": "Sample question: \"Manager: run both the PR pre-merge check and the weekly tech-debt report through the Batch API to get them 50% cheaper.\" Correct: batch only the tech-debt report. The pre-merge check stays synchronous because developers are waiting on it. Distractors: \"the Batch API has an SLA\" (it doesn't; it can take up to 24 hours), \"there will be ordering problems\" (there's custom_id), \"add fallback logic\" (unnecessary complexity, Rule 2).",
+    "keyPoints": [
+      "Hang → claude -p; machine-readable → json + schema; false positives → explicit criteria + few-shot.",
+      "Blocking pre-merge = synchronous; overnight/weekly = Batches.",
+      "Many files = per-file + integration pass; review = an independent instance.",
+      "Duplicates → put prior findings or existing tests in the context."
+    ]
+  },
+  "scenario-structured-extraction": {
+    "analogy": "A data entry operator has a customer who has no \"NIC number\" (Sri Lanka's National Identity Card number) for the form. If they're told \"leave it blank\", that's fine. If they're told \"it's mandatory\", they'll write down some made-up number. The supervisor's final check (human review) doesn't look at every form; it looks at a sample from each type.",
+    "body": [
+      "Scenario: extracting data from unstructured documents (invoices, contracts), validating it against a JSON schema, and sending it to downstream systems. It ties together Domain 4 (schema, retry, batch) and Domain 5 (confidence, human review).",
+      "Six question patterns: (1) \"The model makes up (fabricates) fields that aren't in the document\" → nullable fields (not required). (2) \"The category is sometimes unclear, and new categories come up\" → an enum + \"unclear\" + \"other\" + a detail string. (3) \"Several schemas, the document type is unknown, structured output is mandatory\" → tool_choice: any. (4) \"Totals don't match\" → calculated_total vs stated_total + validation-retry (with the error). (5) \"Should we retry?\" → not if the information isn't in the document: null + human review. (6) \"Results within 30 hours, batch takes 24 hours\" → submit every 4 hours.",
+      "Domain 5 additions: \"overall accuracy is 97%; should we cut human review?\" → first analyse accuracy by type and by field + stratified random sampling (including high-confidence items); uncalibrated self-confidence alone is not enough. Conflicting sources → annotate both. Field-level confidence + a labeled validation set.",
+      "The deciding rules: 4 (explicit schema and criteria), 5 (preserve null, unclear, other and errors; don't lose information), 2 (simple fix: change the schema, don't train a classifier)."
+    ],
+    "example": "Sample question: \"The extraction pipeline returns a wrong value for the PO number when it doesn't appear in the documents. Three retries don't change anything. The PO number is in a separate email.\" Correct: make the PO field nullable and return null, and send it to human review or add that email to the input. Wrong options: \"increase the retry limit\", \"lower the temperature\", \"a bigger model\". Retry only works for format and structure errors.",
+    "keyPoints": [
+      "Nullable (no fabrication), unclear/other + detail, tool_choice any, calculated vs stated total.",
+      "Retry = for format errors; when the information is missing, null + human review.",
+      "Batches: 50% cheaper, 24 hours, SLA of 30 → every 4 hours. Failures by custom_id.",
+      "Don't be fooled by overall accuracy: look by type and field + stratified sampling."
+    ]
+  },
+  "six-rules-mini-exam": {
+    "analogy": "The 6 rules are like a cricket umpire's 6 basic signals. If you recognise \"which signal is this?\" as soon as you see the problem, choosing the answer becomes easy.",
+    "body": [
+      "Six rules that come up again and again when choosing CCAR-F answers: (1) Fix the root cause. (2) Take the simplest, proportionate first step. (3) Mandatory rules = code (hooks/gates). (4) Explicit criteria + few-shot (not \"be careful\"). (5) Don't lose information (errors, sources, dates, conflicts, kept structured). (6) Least privilege. Try the 6 questions below one at a time, then check the answers in the example section.",
+      "Q1 (Rule 3). A support agent sometimes processes refunds over $500 without a manager's approval. The system prompt says \"get approval if it's over $500\". What's the best fix? A) Add stronger wording to the prompt B) Use a PreToolUse hook to block refunds over $500 and send them to escalation C) Add 10 few-shot examples D) Route refund-request messages with a classifier.",
+      "Q2 (Rule 1). A research report covers only \"visual arts\", but the topic is \"creative industries\" (music, film, writing, visual arts). Logs: the subagents did the work they were given correctly. Root cause? A) The search subagent is weak B) The synthesis agent skipped topics C) The coordinator's task decomposition is too narrow D) Give the subagents more tokens.",
+      "Q3 (Rule 2). A support agent picks the wrong tool for order questions. The tool descriptions are only a few words long. First step? A) Build a routing classifier B) Describe the inputs, examples and boundaries in the tool descriptions C) Merge all the tools into one D) Add 20 few-shot examples.",
+      "Q4 (Rule 4). Developers dismiss 40% of a CI review bot's findings. What do you do? A) \"Be conservative, report only high-confidence findings\" B) A bigger model C) Explicit categorical criteria (\"bugs and security only, skip minor style\") + few-shot, and temporarily disable the problem category D) Give the developers training.",
+      "Q5 (Rule 5). A search subagent timed out. What should the subagent send to the coordinator? A) \"No results\" (as a success) B) A generic \"search unavailable\" C) Failure type, query, partial results, alternatives D) Stop the whole workflow.",
+      "Q6 (Rule 6). A /map-codebase skill produces a large output and must not be able to use destructive tools. Frontmatter? A) context: fork and allowed-tools: Read, Grep, Glob B) context: main and allowed-tools: * C) Write it in CLAUDE.md D) Only an argument-hint."
+    ],
+    "example": "Answers: Q1 = B (Rule 3: a money rule goes in a hook; prompts and few-shot are probabilistic; a classifier doesn't solve the tool order problem). Q2 = C (Rule 1: the subagents worked correctly; the root cause is the coordinator's decomposition). Q3 = B (Rule 2: the smallest first step; a classifier, routing or merging is over-engineering; few-shot adds tokens and doesn't fix the root cause). Q4 = C (Rule 4: \"be conservative\" is vague). Q5 = C (Rule 5: A hides the error, B has no context, D is unnecessary). Q6 = A (Rule 6: least privilege + fork).",
+    "keyPoints": [
+      "Numbers: 60 questions / 120 minutes / pass score 720 (out of 1,000). 4 of the 6 scenarios, chosen at random.",
+      "Domain weights: D1 27%, D3 20%, D4 20%, D2 18%, D5 15%.",
+      "Batches: 50% cheaper / 24 hours. Tools: 4-5 per agent. I/O examples: 2-3; few-shot: 2-4.",
+      "Retake: 14 / 30 / 90 days. The credential is valid for 12 months.",
+      "Eliminate immediately: \"train a classifier\", \"a bigger model or context\", \"be careful\", self-confidence or sentiment, anything that hides errors, anything that burdens developers, non-existent flags (CLAUDE_HEADLESS, --batch, config.json commands).",
+      "The \"Task tool\" in the exam guide = the \"Agent tool\" in the current docs. tool_choice \"any\" means the same thing."
+    ]
+  },
+  "official-sample-question-patterns": {
+    "analogy": "It's like a cricket coach watching 12 old match videos and discovering \"we lose every time because of the same mistake\". By looking at these 12 sample questions, you can find 5 patterns that come up again and again in the exam.",
+    "body": [
+      "The exam guide has 12 sample questions. The study PDF only contains a summary of them: the scenario, the problem, the correct answer, and why the other answers are wrong. To read the full questions and options, see the official exam guide PDF. What's here are the patterns you can learn from them.",
+      "Looking at all 12 questions, the same few ideas keep coming back. When the question asks for the \"first step\", pick the answer that fixes the root cause with the least effort. For money, identity or security rules, use hooks or programmatic gates. For ambiguous decisions, use explicit criteria and few-shot examples. When the logs show the root cause, drop the answers that change other parts. Finally, eliminate straight away any answer that involves flags, files or env vars that don't exist.",
+      "All 12 questions are in the terms below. Read them one by one, and before looking at the answer, see whether you can state the root cause and the correct solution yourself. After that, do the 40 CCAR-F questions in Exam Practice."
+    ],
+    "example": "Look at Sample 10: a CI job hangs waiting for input. The solution is claude -p (non-interactive mode). If you see answers involving an environment variable called CLAUDE_HEADLESS or a flag called --batch, they're wrong straight away, because those features don't exist. Redirecting input from /dev/null is only a workaround.",
+    "keyPoints": [
+      "\"First step\" = the answer that fixes the root cause with the least effort.",
+      "Money / identity / security rules = hooks or programmatic gates, not prompts.",
+      "Ambiguous decisions = explicit criteria + few-shot examples.",
+      "When the logs show the root cause, drop the answers that change other parts.",
+      "Eliminate straight away any answer with flags / files / env vars that don't exist."
+    ]
+  },
+  "ccar-f-study-plan-12-weeks": {
+    "analogy": "This is like preparing for the A/L (Sri Lanka's Advanced Level) accounting exam: the first few months are lessons (the domains), then past papers (the practice sets), and in the last week, short notes (the cheat sheet). For every question you get wrong on a past paper, write down \"which rule did I forget?\"",
+    "body": [
+      "You're an AWS-focused full-stack tech lead, so Claude has AWS parallels you'll recognise: hooks and gates = IAM/SCP guardrails (a prompt is like a \"please\" email, while a guardrail is an actual permission). The Batches API ≈ SQS + batch jobs (cheap, tolerates latency). User/project scope ≈ IAM user policy vs account-level policy. Validation-retry ≈ a schema validation Lambda + DLQ. Escalation ≈ DLQ → a human on call. Least privilege ≈ IAM least privilege. (AWS things like Bedrock and PrivateLink are outside the CCAR-F scope and optional.)",
+      "Week 1: confirm the current exam format and blueprint in Partner Academy, and revise the 6 reasoning rules and phases 10-12. Weeks 2-3: Domain 1: write the stop_reason loop, a coordinator + 2 subagents, and a tool-policy gate. Week 4: Domain 2: tool descriptions, error types, model-compatible tool choice, MCP configuration. Weeks 5-6: Domain 3 hands-on: project CLAUDE.md + @import, .claude/rules/ paths, a skill, and a pinned `claude -p` in a GitHub Action. Week 7: Domain 4: nullable schema + validation/retry + a small Batches job + independent review. Week 8: Domain 5: case facts block, escalation criteria, structured errors, context compaction.",
+      "Week 9: all 6 scenarios, one per day: underline the goal and identify the rule. Week 10: the PDF's practice sets (20 + 12 + 20 questions) under a time limit (2 minutes per question). Week 11: go back to your weakest domain; keep a log of wrong answers noting \"which rule did I break?\" Week 12: the cheat sheet every day, focusing on scenario goals, underlining \"most effective / first step / root cause\", and the flag-and-move habit. Time management: about 15 questions per scenario, about 30 minutes; if a question takes more than 2 minutes, flag it and move on; never leave an answer blank.",
+      "Daily rhythm: 1 to 1.5 hours a day (about 8-10 a week). Once a week, do a practical lab with real Claude Code or the API (at minimum, write and run the 8 snippets above for Domains 3-5). Because the exam uses non-existent features as distractors, having actually used the tools is a big advantage. The exam is under NDA, so don't share the questions with anyone. If you fail, the waits before a retake are 14 / 30 / 90 days (verify in the current exam guide)."
+    ],
+    "example": "Your week 6: Monday, project CLAUDE.md + @docs/api.md (1 hour). Tuesday, a paths glob in .claude/rules/testing.md (1 hour). Wednesday, SKILL.md with context: fork (1.5 hours). Thursday, claude -p --output-format json --json-schema in a GitHub Action (1.5 hours). Friday, check with /memory and do 10 Domain 3 questions (20 minutes). At the weekend, a \"rule #\" log of your wrong answers. Working this way, by the end of the 12 weeks all 60 questions will follow familiar patterns.",
+    "keyPoints": [
+      "Week 1: format + rules; 2-3: D1; 4: D2; 5-6: D3 hands-on; 7: D4; 8: D5.",
+      "Week 9: all 6 scenarios; 10: practice sets (2 minutes per question); 11: weakest domain; 12: cheat sheet + exam strategy.",
+      "Practise with real Claude Code and the API: the distractors name features that don't exist.",
+      "AWS parallels: hooks = guardrails, Batches = SQS/batch, scopes = IAM, escalation = DLQ."
+    ]
+  }
+}
