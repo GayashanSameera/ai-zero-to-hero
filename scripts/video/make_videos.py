@@ -166,11 +166,17 @@ def build_lesson(guide, idx, topic, nxt):
 
 # ---------------------------------------------------------------- tts
 _kokoro = None
+THREADS = int(os.environ.get('VIDEO_THREADS', '4'))  # CPU cores to use; keeps the laptop responsive
 def tts(text):
     global _kokoro
     if _kokoro is None:
+        import onnxruntime as ort
         from kokoro_onnx import Kokoro
-        _kokoro = Kokoro(str(CACHE / 'kokoro-v1.0.onnx'), str(CACHE / 'voices-v1.0.bin'))
+        opts = ort.SessionOptions()
+        opts.intra_op_num_threads = THREADS
+        opts.inter_op_num_threads = 1
+        sess = ort.InferenceSession(str(CACHE / 'kokoro-v1.0.onnx'), opts, providers=['CPUExecutionProvider'])
+        _kokoro = Kokoro.from_session(sess, str(CACHE / 'voices-v1.0.bin'))
     audio, sr = _kokoro.create(text, voice=VOICE, speed=SPEED, lang='en-us')
     assert sr == SR
     return audio.astype(np.float32)
@@ -332,7 +338,7 @@ def render_topic(ffmpeg, guide, idx, topic, nxt, out_path, ctx):
 
         # 3) encode
         part = out_path.with_suffix('.part.mp4')
-        cmd = [ffmpeg, '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', str(tmp / 'list.txt'),
+        cmd = [ffmpeg, '-y', '-loglevel', 'error', '-threads', str(THREADS), '-f', 'concat', '-safe', '0', '-i', str(tmp / 'list.txt'),
                '-i', str(tmp / 'a.wav'), '-vf', 'fps=12,format=yuv420p', '-c:v', 'libx264', '-preset', 'medium',
                '-tune', 'stillimage', '-crf', '26', '-c:a', 'aac', '-b:a', '96k', '-shortest',
                '-movflags', '+faststart', str(part)]
