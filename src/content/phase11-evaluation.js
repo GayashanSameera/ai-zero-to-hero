@@ -1,6 +1,7 @@
 export default {
   id: 'evaluation',
   number: 11,
+  section: 'nvidia',
   title: 'LLM Evaluation & Experimentation',
   titleSi: 'Proving Whether a Model Is Good',
   summary: 'Learn to measure whether a model works, whether a new version is better, and whether an observed improvement is more than random variation. This phase explains perplexity, BLEU, ROUGE, pass@k, benchmarks such as MMLU, LLM judges, human evaluation, contamination, calibration, A/B testing, reproducibility, and experiment design with worked calculations. It covers the evaluation topics needed for the NCA-GENL exam.',

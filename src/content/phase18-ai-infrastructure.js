@@ -1,6 +1,7 @@
 export default {
   id: 'ai-infrastructure',
   number: 18,
+  section: 'nvidia',
   title: 'AI Infrastructure & Operations (NCA-AIIO)',
   titleSi: 'AI infrastructure, from GPUs to data centers and cloud',
   summary:

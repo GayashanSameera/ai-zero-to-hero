@@ -1,6 +1,7 @@
 export default {
   id: 'claude-code-reliability',
   number: 24,
+  section: 'claude',
   title: 'Claude Architect: Claude Code, Prompts & Reliability (Domains 3–5)',
   titleSi: 'Claude Code, Prompts, and Reliability (Domains 3–5)',
   summary: 'This phase covers the three CCAR-F domains that make up 55% of the exam: Domain 3 (20%), Domain 4 (20%), and Domain 5 (15%). Learn how to configure Claude Code with CLAUDE.md, rules, skills, plan mode, and CI/CD; make prompts and structured output more reliable with explicit criteria, few-shot examples, tool-use schemas, validation and retries, and the Message Batches API; and preserve context, report errors, and escalate to people at the right time. Topics also explain tempting exam distractors and why they are wrong.',
@@ -331,6 +332,7 @@ list modules, entry points, and key dependencies.`,
     return None   # තවමත් අසාර්ථකයි: human review`,
       },
       keyPoints: [
+        'Today: the forced tool_choice in this code is the exam pattern; on Opus 5.5, Sonnet 5.5 and Fable 5.1/5.2 it returns HTTP 400, so use strict: true tools or output_config.format and keep the same validate-and-retry loop.',
         'Retry එකට දෙන්න: original document + අසාර්ථක extraction + නිශ්චිත validation errors.',
         'Retry වැඩ: format/structure errors. Retry වැඩ නෑ: තොරතුරු document එකේ නැති විට.',
         'calculated_total vs stated_total (+ conflict_detected) = semantic self-check.',
@@ -377,6 +379,7 @@ for item in client.messages.batches.results(batch.id):
         failed.append(item.custom_id)                # මේවා විතරක් resubmit`,
       },
       keyPoints: [
+        'Today: forced tool_choice inside batch requests also returns 400 on Opus 5.5, Sonnet 5.5 and Fable 5.1/5.2; use strict tools or output_config.format in each request.',
         'Batches: 50% ලාභයි, පැය 24 expiration window එකක්, interactive client-tool round trips සඳහා නොවේ, සහ `custom_id` වලින් results ගැලපිය යුතුයි.',
         'හොඳ: overnight/weekly/nightly. නරක: blocking pre-merge check.',
         'SLA පැය 30 + batch පැය 24 → පැය 4න් 4ට submit (4 + 24 = 28 ≤ 30).',
@@ -706,7 +709,7 @@ policy_check: damage photo received; within 30-day window
         'Batches: 50% cheaper, up to 24 hours. Tools: 4-5 per agent. I/O examples 2-3; few-shot 2-4.',
         'Retake waits: 14 days after the 1st fail, 30 after the 2nd, 90 after the 3rd; at most 4 attempts in a rolling 12 months. The credential is valid for 12 months.',
         'Eliminate on sight: "train a classifier", "bigger model or context", "be careful", self-reported confidence or sentiment, answers that hide errors, answers that load work onto developers, and features that do not exist (CLAUDE_HEADLESS, --batch, a commands array in .claude/config.json).',
-        'The exam guide\'s "Task tool" is called the "Agent tool" in current docs. tool_choice "any" means the same thing.',
+        'The exam guide\'s "Task tool" is called the "Agent tool" in current docs. tool_choice "any" and forced tools are exam answers, but return HTTP 400 on Opus 5.5, Sonnet 5.5 and Fable 5.1/5.2 (see Claude 1).',
       ],
       terms: [
         { en: 'Pass score 720 / 1,000', si: 'The scaled score needed to pass. Only the total score decides the result, not the per-domain percentages.' },

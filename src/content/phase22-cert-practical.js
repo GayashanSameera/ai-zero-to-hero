@@ -1,6 +1,7 @@
 export default {
   id: 'cert-practical',
   number: 22,
+  section: 'nvidia',
   title: 'Certification Guide & Hands-On Practitioner Skills',
   titleSi: 'A practical guide to NVIDIA certifications and hands-on skills',
   summary:

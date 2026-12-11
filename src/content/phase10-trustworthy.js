@@ -1,6 +1,7 @@
 export default {
   id: 'trustworthy',
   number: 10,
+  section: 'nvidia',
   title: 'Trustworthy & Responsible AI',
   titleSi: 'Trustworthy & Responsible AI: Fair, safe, and privacy-respecting AI',
   summary: 'Building an AI system that performs well is not enough. You must also consider fairness, privacy, security, and whether affected people can understand its purpose, limits, and decisions. This phase introduces bias, fairness metrics, differential privacy, prompt injection, jailbreaks, NeMo Guardrails, the EU AI Act, watermarking, and human oversight through examples and calculations. It prepares you to reason through Trustworthy AI questions in the NCA-GENL exam.',

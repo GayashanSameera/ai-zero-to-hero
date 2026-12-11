@@ -88,9 +88,12 @@ for (const file of fs.readdirSync(contentDir).filter(f => /^phase.*\.js$/.test(f
   if (!wanted(phase.id)) continue
 
   if (on('cert-ids')) {
-    const old = await loadSource(execFileSync('git', ['show', `${baseline}:${rel}`], { cwd: root }).toString('utf8'))
-    if (shape(old) !== shape(phase)) fail(rel, 'cert-ids', 'phase id, number, topic ids/order or examRefs changed')
+    // Files added after the baseline have nothing to compare against.
+    let src = null
+    try { src = execFileSync('git', ['show', `${baseline}:${rel}`], { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8') } catch (e) { /* new file */ }
+    if (src && shape(await loadSource(src)) !== shape(phase)) fail(rel, 'cert-ids', 'phase id, number, topic ids/order or examRefs changed')
   }
+  if (on('cert-section') && !['nvidia', 'claude'].includes(phase.section)) fail(rel, 'cert-section', `section must be 'nvidia' or 'claude', got ${JSON.stringify(phase.section)}`)
   if (on('quiz-json')) { checkQuiz(rel, phase.quiz || []); checkQuiz(rel, phase.englishQuiz || []) }
   if (on('cert-si')) {
     for (const t of phase.topics) if (!t.si || !SI.test(t.si)) fail(rel, 'cert-si', `topic "${t.id}" has no Sinhala si box`)

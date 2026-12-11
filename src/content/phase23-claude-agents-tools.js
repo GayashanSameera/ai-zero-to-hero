@@ -1,6 +1,7 @@
 export default {
   id: 'claude-agents-tools',
   number: 23,
+  section: 'claude',
   title: 'Claude Architect: Agents, Tools & MCP (Domains 1–2)',
   titleSi: 'Claude Architect: Agents, Tools and MCP (Domains 1 and 2)',
   summary:
@@ -414,6 +415,7 @@ claude --resume refund-investigation --fork-session  # Create a branch`,
         '{"type": "auto"}: Claude decides whether to call a tool or answer with text. Use for ordinary chat with tools.',
         '{"type": "any"}: Claude must call some tool rather than answer with text. Use when structured output is required or the document type is unknown and Claude must choose among several schemas.',
         '{"type": "tool", "name": "extract_metadata"}: Claude must call that specific tool, for example to run metadata extraction first. {"type": "none"} means no tools are available for this turn.',
+        'Exam vs. today (December 2026): the exam guide teaches "any" and forced selection exactly as above, so choose them in the exam. On the newest models (Claude Opus 5.5, Sonnet 5.5, Fable 5.1 and 5.2) both now return HTTP 400. In real code on those models, keep {"type": "auto"}, say in the prompt which tool to call, set strict: true on the tool so its input always matches the schema, or use structured outputs (output_config.format) when you only need JSON. Older models such as Opus 4.8 still accept "any". See Claude 1: The Claude Platform Today.',
       ],
       analogy:
         'In a kottu shop, auto is "order something if you like"; any is "you must order one item from the menu"; forced is "order today’s special kottu"; and none is "there is no menu this turn, so just talk."',
@@ -431,7 +433,7 @@ tool_choice={"type": "none"}   # No tools for this turn`,
         'auto lets Claude decide; it may return text.',
         'any requires a tool call, useful when the document type is unknown or structured output is required.',
         'A forced tool requires that specific tool to run.',
-        'For the exam’s "any," current documentation uses {"type": "any"} with the same meaning.',
+        'Exam answer: "any" or a forced tool. Today on Opus 5.5, Sonnet 5.5 and Fable 5.1/5.2 those return 400: use auto + strict tools or structured outputs.',
       ],
       terms: [
         { en: 'Wrong answer: expect schema output while using auto', si: 'With auto, Claude may answer with text instead of calling a tool.' },

@@ -1,6 +1,7 @@
 export default {
   id: 'inference',
   number: 14,
+  section: 'nvidia',
   title: 'Tokenization, Decoding & Inference: Deep Dive',
   titleSi: 'How language models turn text into tokens and generate answers',
   summary: 'In Phases 5 and 9, you learned the basics of tokens, sampling, the KV cache, and batching. Here you will examine tokenizer edge cases; calculate temperature, top-p, min-p, and penalties; troubleshoot generation; enforce JSON structure; compare prefill with decode; estimate KV-cache memory; and explore speculative decoding, quantization, and long context. The goal is to reason through NCA-GENL tokenization and inference questions rather than memorize answers.',

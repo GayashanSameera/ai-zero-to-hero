@@ -1,6 +1,7 @@
 export default {
   id: 'rag-deep-dive',
   number: 13,
+  section: 'nvidia',
   title: 'Embeddings, Vector Search & RAG: Deep Dive',
   titleSi: 'A deep dive into embeddings, vector search, and RAG',
   summary: 'In Phase 6, you learned what RAG is. This phase examines each part in depth: how embeddings are created, how cosine similarity is calculated, how indexes such as HNSW, IVF, and PQ work, hybrid search, rerankers, chunking, index updates, and how to evaluate a RAG system and diagnose its failures. It is designed to help you answer all 150 RAG questions in the NCA-GENL exam with understanding.',

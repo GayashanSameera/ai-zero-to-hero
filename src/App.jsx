@@ -1,46 +1,11 @@
 import React, { useMemo, useState, useEffect } from 'react'
-import { phases, findPhase, allTopics, topicKey } from './content/index.js'
+import { phases, findPhase, allTopics, topicKey, tracks, findTrack, phasesOf, partsOf, prereqsOf } from './content/index.js'
 import { labs } from './labs/index.js'
 import { useHashRoute, useStoredState, useUser } from './hooks.js'
 import { supabase, sendLoginLink, signOut } from './sync.js'
 import { CodeBlock, Quiz } from './components/Common.jsx'
 import Markdown, { SiBox } from './components/Markdown.jsx'
 import Exam, { TopicExamQuestions } from './components/Exam.jsx'
-
-// The course, grouped into the parts from lesson 00 (Start Here).
-const PARTS = [
-  ['Part A: Foundations', '6 to 8 weeks', 0, 7],
-  ['Part B: Data Science', '3 to 4 weeks', 8, 10],
-  ['Part C: Machine Learning', '5 to 6 weeks', 11, 14],
-  ['Part D: Deep Learning', '4 to 5 weeks', 15, 17],
-  ['Part E: NLP & LLMs', '4 to 6 weeks', 18, 21],
-  ['Part F: GenAI Apps', '4 to 5 weeks', 22, 25],
-  ['Part G: Production, Safety & Career', '4 to 6 weeks', 26, 31],
-]
-
-// NCA-GENL deep-dive track: one phase per exam domain, each linked to its exam questions.
-const EXAM_PATH = [
-  ['ml-deep-dive', 'Domain 01: ML fundamentals and the calculations the exam asks for.'],
-  ['architecture', 'Domain 02: every part of the Transformer, inside and out.'],
-  ['inference', 'Domain 03: tokens, decoding, and how a model is served.'],
-  ['prompting-agents', 'Domain 04: prompts, LLM behaviour and agents.'],
-  ['rag-deep-dive', 'Domain 05: embeddings, vector search and production RAG.'],
-  ['training', 'Domain 06: fine-tuning, alignment and distributed training.'],
-  ['evaluation', 'Domain 07: benchmarks, metrics and A/B testing.'],
-  ['nvidia', 'Domain 08: NVIDIA GPUs, Triton, TensorRT-LLM, NIM, NeMo.'],
-  ['trustworthy', 'Domain 09: fairness, privacy, security, guardrails, governance.'],
-]
-
-// Other certifications and hands-on skills from the study-topics document.
-const CERT_PATH = [
-  ['cert-practical', 'Certification map, the NCA-GENL exam guide, and hands-on skills.'],
-  ['claude-agents-tools', 'CCAR-F Domains 1-2: agent loop, subagents, hooks, tool design, MCP.'],
-  ['claude-code-reliability', 'CCAR-F Domains 3-5: Claude Code config, structured output, batches, context, reliability.'],
-  ['agentic-ai', 'NCP-AAI: agents in production (your main target).'],
-  ['ai-infrastructure', 'NCA-AIIO: GPUs, data centres, networking, Kubernetes, Slurm, AWS.'],
-  ['multimodal', 'NCA-GENM: images, audio, video, CLIP, diffusion, U-Net.'],
-  ['accelerated-data-science', 'NCA-ADS: RAPIDS, cuDF, Dask, cuML, cuGraph.'],
-]
 
 export default function App() {
   const route = useHashRoute()
@@ -67,6 +32,8 @@ export default function App() {
     page = topic
       ? <TopicPage phase={phase} topic={topic} learned={learned} setLearned={setLearned} />
       : <PhasePage phase={phase} learned={learned} scores={scores} setScores={setScores} />
+  } else if (section === 'track' && findTrack(phaseId)) {
+    page = <TrackPage track={findTrack(phaseId)} learned={learned} scores={scores} />
   } else if (section === 'glossary') {
     page = <Glossary />
   } else if (section === 'exam') {
@@ -96,17 +63,30 @@ function phaseProgress(phase, learned) {
   return { done, total: phase.topics.length }
 }
 
-const shortNum = p => (p.track === 'cert' ? p.label.replace('Exam guide ', 'E') : p.number)
+function trackProgress(trackId, learned) {
+  const topics = phasesOf(trackId).flatMap(p => p.topics.map(t => topicKey(p.id, t.id)))
+  const done = topics.filter(k => learned[k]).length
+  return { done, total: topics.length, pct: topics.length ? Math.round((done / topics.length) * 100) : 0 }
+}
+
+// The track the reader is in: the track page itself, or the track of the lesson being read.
+function currentTrack(route) {
+  const [section, id] = route
+  if (section === 'track') return findTrack(id)
+  if (section === 'p') return findTrack(findPhase(id)?.section)
+  return null
+}
 
 function Sidebar({ open, route, learned, toggleTheme }) {
   const [section, phaseId, topicId] = route
+  const current = currentTrack(route)
   const link = p => {
     const { done, total } = phaseProgress(p, learned)
     const active = section === 'p' && phaseId === p.id
     return (
       <div key={p.id}>
         <a href={`#/p/${p.id}`} className={'phase-link' + (active && !topicId ? ' active' : '')}>
-          <span className={'phase-num' + (total && done === total ? ' done' : '')}>{done === total && total ? '✓' : shortNum(p)}</span>
+          <span className={'phase-num' + (total && done === total ? ' done' : '')}>{done === total && total ? '✓' : p.short}</span>
           <span className="grow">{p.title}<small>{done}/{total} topics</small></span>
         </a>
         {active && (
@@ -135,10 +115,20 @@ function Sidebar({ open, route, learned, toggleTheme }) {
         <a href="#/exam" className={section === 'exam' ? 'active' : ''}>📝 Exam Practice (NCA-GENL + CCAR-F)</a>
       </div>
       <Account />
-      <div className="nav-label">The course</div>
-      <div className="nav-links">{phases.filter(p => p.track === 'course').map(link)}</div>
-      <div className="nav-label">Exam guides</div>
-      <div className="nav-links">{phases.filter(p => p.track === 'cert').map(link)}</div>
+      <div className="nav-label">Tracks</div>
+      <div className="nav-links">
+        {tracks.map(t => (
+          <a key={t.id} href={`#/track/${t.id}`} className={current?.id === t.id ? 'active' : ''}>
+            {t.icon} {t.title}<small className="muted"> · {trackProgress(t.id, learned).pct}%</small>
+          </a>
+        ))}
+      </div>
+      {current && (
+        <>
+          <div className="nav-label">{current.title}</div>
+          <div className="nav-links">{phasesOf(current.id).map(link)}</div>
+        </>
+      )}
     </nav>
   )
 }
@@ -200,47 +190,33 @@ function PhaseCard({ p, learned, scores }) {
   )
 }
 
-function PathSection({ title, intro, items }) {
-  const shown = items.filter(([id]) => findPhase(id))
-  if (!shown.length) return null
+function TrackCard({ track, learned }) {
+  const { done, total, pct } = trackProgress(track.id, learned)
   return (
-    <section className="stack">
-      <h2>{title}</h2>
-      {intro && <p className="muted">{intro}</p>}
-      <ol className="path">
-        {shown.map(([id, why]) => {
-          const p = findPhase(id)
-          return (
-            <li key={id}>
-              <div>
-                <a href={`#/p/${id}`}><strong>{p.title}</strong></a>
-                <p className="muted" style={{ fontSize: '0.93rem' }}>{why}</p>
-              </div>
-            </li>
-          )
-        })}
-      </ol>
-    </section>
+    <a href={`#/track/${track.id}`} className="phase-card">
+      <div className="top"><span className="eyebrow">{track.icon} {track.short}</span>{pct > 0 && <span className="chip done">{pct}%</span>}</div>
+      <h3>{track.title}</h3>
+      <p>{track.blurb}</p>
+      <div className="meta"><span>{phasesOf(track.id).length} {track.id === 'general' ? 'lessons' : 'guides'}</span><span>{done}/{total} topics</span></div>
+      <div className="progress-bar"><div style={{ width: pct + '%' }} /></div>
+    </a>
   )
 }
 
-function Home({ learned, scores }) {
+function Home({ learned }) {
   const totalTopics = allTopics.length
   const doneTopics = allTopics.filter(t => learned[topicKey(t.phase.id, t.id)]).length
   const labCount = allTopics.filter(t => t.lab && labs[t.lab]).length
   const pct = totalTopics ? Math.round((doneTopics / totalTopics) * 100) : 0
-  const course = phases.filter(p => p.track === 'course')
-  const certs = phases.filter(p => p.track === 'cert')
   return (
     <div className="stack-lg">
       <section className="hero">
-        <div className="eyebrow">Data Science · ML · Deep Learning · LLMs · GenAI</div>
+        <div className="eyebrow">Data Science · ML · Deep Learning · LLMs · GenAI · Certifications</div>
         <h1>AI Zero to Hero</h1>
         <p>No need to be scared of maths. Every concept here is explained in plain English, step by step, with everyday examples and worked numbers. Under each idea there is an orange <strong>සිංහලෙන්</strong> box that explains it again in simple Sinhala.</p>
-        <p className="muted">Read each topic, play with the lab, then mark it as learned. Your progress is saved on this computer (and synced if you sign in).</p>
+        <p className="muted">Pick a track. Start with General AI if you are new; the certification tracks tell you which General lessons to finish first.</p>
         <div className="stats">
-          <div className="stat"><b>{course.length}</b><small>Lessons</small></div>
-          <div className="stat"><b>{certs.length}</b><small>Exam guides</small></div>
+          {tracks.map(t => <div className="stat" key={t.id}><b>{phasesOf(t.id).length}</b><small>{t.short}</small></div>)}
           <div className="stat"><b>{totalTopics}</b><small>Topics</small></div>
           <div className="stat"><b>{labCount}</b><small>Interactive labs</small></div>
           <div className="stat"><b>{pct}%</b><small>Your progress</small></div>
@@ -248,34 +224,10 @@ function Home({ learned, scores }) {
         <div className="progress-bar" aria-label={`Progress ${pct}%`}><div style={{ width: pct + '%' }} /></div>
       </section>
 
-      <section className="callout box example">
-        <h3>📝 Preparing for the NVIDIA NCA-GENL exam?</h3>
-        <p>All 1,350 questions from your Question Bank v2, with explanations, plus a 60-question timed mock exam, are in <a href="#/exam">Exam Practice</a>. There are also 40 Claude Certified Architect (CCAR-F) questions and a <a href="#/exam/ccar-mock">CCAR-F mock exam</a>.</p>
-      </section>
-
-      {PARTS.map(([title, time, from, to]) => {
-        const items = course.filter(p => p.number >= from && p.number <= to)
-        if (!items.length) return null
-        return (
-          <section className="stack" key={title}>
-            <h2>{title} <span className="muted" style={{ fontSize: '0.9rem', fontWeight: 400 }}>· {time}</span></h2>
-            <div className="phase-grid">{items.map(p => <PhaseCard key={p.id} p={p} learned={learned} scores={scores} />)}</div>
-          </section>
-        )
-      })}
-
       <section className="stack">
-        <h2>Exam guides</h2>
-        <p className="muted">Deep dives written for the certifications. Do them after the matching course lessons.</p>
-        <div className="phase-grid">{certs.map(p => <PhaseCard key={p.id} p={p} learned={learned} scores={scores} />)}</div>
+        <h2>Choose your track</h2>
+        <div className="phase-grid">{tracks.map(t => <TrackCard key={t.id} track={t} learned={learned} />)}</div>
       </section>
-
-      <PathSection title="NCA-GENL Deep-Dive Track"
-        intro="After the course, one exam guide per exam domain. Every topic ends with the exam questions that test it."
-        items={EXAM_PATH} />
-      <PathSection title="Beyond NCA-GENL: other certifications"
-        intro="Your path: NCA-GENL → Claude Certified Architect (CCAR-F) → NCP-AAI → (optional) NCA-AIIO. Do the others only if you need them."
-        items={CERT_PATH} />
 
       <section className="stack">
         <h2>The secret to learning this well</h2>
@@ -284,10 +236,53 @@ function Home({ learned, scores }) {
             <li><strong>Read → do the lab → do the quiz.</strong> Reading alone doesn't stick.</li>
             <li>An AI can write code for you. But <strong>run it, change one number</strong>, and see what happens.</li>
             <li>After every part, put a small project on GitHub.</li>
-            <li>With 1 to 2 hours a day you can cover the whole course in about 7 to 9 months.</li>
+            <li>With 1 to 2 hours a day you can cover the General track in about 7 to 9 months, and a certification track in 1 to 3 months after its prerequisites.</li>
           </ul>
         </div>
       </section>
+    </div>
+  )
+}
+
+function TrackPage({ track, learned, scores }) {
+  const { done, total, pct } = trackProgress(track.id, learned)
+  const prereqs = prereqsOf(track.id)
+  const first = phasesOf(track.id)[0]
+  useEffect(() => { window.scrollTo(0, 0) }, [track.id])
+  return (
+    <div className="stack-lg">
+      <section className="hero">
+        <div className="crumbs"><a href="#/">Home</a><span>/</span><span>{track.title}</span></div>
+        <div className="eyebrow">{track.icon} {track.short} track</div>
+        <h1>{track.title}</h1>
+        <p>{track.blurb}</p>
+        <p className="muted"><strong>Exam:</strong> {track.exam}</p>
+        <div className="row">
+          <div className="progress-bar" style={{ flex: 1, minWidth: 160 }}><div style={{ width: pct + '%' }} /></div>
+          <span className="muted num" style={{ fontSize: '0.85rem' }}>{done}/{total} topics learned</span>
+        </div>
+        <div className="row">
+          {first && <a className="btn primary" href={`#/p/${first.id}`}>Start with {first.label} →</a>}
+          {track.practice && <a className="btn" href={track.practice.href}>📝 {track.practice.label}</a>}
+          {track.practice?.mock && <a className="btn" href={track.practice.mock}>⏱ Mock exam</a>}
+        </div>
+      </section>
+
+      {prereqs.length > 0 && (
+        <section className="stack">
+          <h2>Before you start</h2>
+          <p className="muted">This track builds on these General AI lessons. Finish them first, or come back to them when a topic feels hard.</p>
+          <div className="phase-grid">{prereqs.map(p => <PhaseCard key={p.id} p={p} learned={learned} scores={scores} />)}</div>
+        </section>
+      )}
+
+      {partsOf(track.id).filter(part => part.items.length).map(part => (
+        <section className="stack" key={part.title}>
+          <h2>{part.title}{part.time && <span className="muted" style={{ fontSize: '0.9rem', fontWeight: 400 }}> · {part.time}</span>}</h2>
+          {part.intro && <p className="muted">{part.intro}</p>}
+          <div className="phase-grid">{part.items.map(p => <PhaseCard key={p.id} p={p} learned={learned} scores={scores} />)}</div>
+        </section>
+      ))}
     </div>
   )
 }
@@ -298,7 +293,7 @@ function PhasePage({ phase, learned, scores, setScores }) {
   return (
     <div className="stack-lg">
       <section className="stack">
-        <div className="crumbs"><a href="#/">Home</a><span>/</span><span>{phase.label}</span></div>
+        <div className="crumbs"><a href="#/">Home</a><span>/</span><a href={`#/track/${phase.section}`}>{findTrack(phase.section)?.title}</a><span>/</span><span>{phase.label}</span></div>
         <div className="eyebrow">{phase.label}{phase.duration ? ` · ${phase.duration}` : ''}</div>
         <h1>{phase.title}</h1>
         {phase.titleSi && <p style={{ fontSize: '1.1rem', fontWeight: 600 }}>{phase.titleSi}</p>}
@@ -385,8 +380,8 @@ function TopicPage({ phase, topic, learned, setLearned }) {
   const idx = phase.topics.indexOf(topic)
   const prev = phase.topics[idx - 1]
   const next = phase.topics[idx + 1]
-  const phaseIdx = phases.indexOf(phase)
-  const nextPhase = !next && phases[phaseIdx + 1]
+  const trackPhases = phasesOf(phase.section)
+  const nextPhase = !next && trackPhases[trackPhases.findIndex(p => p.id === phase.id) + 1]
   const key = topicKey(phase.id, topic.id)
   const isDone = !!learned[key]
   const isExamGuide = phase.track === 'cert'
@@ -397,6 +392,7 @@ function TopicPage({ phase, topic, learned, setLearned }) {
       <section className="stack">
         <div className="crumbs">
           <a href="#/">Home</a><span>/</span>
+          <a href={`#/track/${phase.section}`}>{findTrack(phase.section)?.short}</a><span>/</span>
           <a href={`#/p/${phase.id}`}>{phase.label}: {phase.title}</a>
         </div>
         <div className="eyebrow">Topic {idx + 1} / {phase.topics.length}</div>

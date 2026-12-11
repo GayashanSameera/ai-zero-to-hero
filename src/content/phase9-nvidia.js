@@ -1,6 +1,7 @@
 export default {
   "id": "nvidia",
   "number": 9,
+  "section": "nvidia",
   "title": "NVIDIA AI Stack & LLM Serving",
   "titleSi": "NVIDIA AI platform: from GPU hardware to serving language models",
   "summary": "Learn how NVIDIA GPU hardware, CUDA libraries, model optimization and serving systems work together. This phase covers GPU architecture and precision, multi-GPU communication, TensorRT, Triton, NIM, LLM serving metrics, batching, memory planning, operations, and PyTorch tooling for NVIDIA NCA-GENL preparation.",

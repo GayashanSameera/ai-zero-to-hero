@@ -3,6 +3,7 @@
 export default {
   id: 'multimodal',
   number: 20,
+  section: 'nvidia',
   title: 'Multimodal Generative AI (NCA-GENM)',
   titleSi: 'Multimodal Generative AI: text, image, audio, video එකට තේරුම් ගන්න සහ හදන්න AI',
   summary: 'මේ phase එකේදී අපි text විතරක් නෙවෙයි, images, audio, video, 3D සහ sensor data එක්කත් වැඩ කරන AI ගැඹුරින් ඉගෙන ගන්නවා. හැම modality එකක්ම tokens බවට හරවන හැටි, CLIP සහ VLM වගේ architectures, loss functions, U-Net, text-to-image pipeline එක, speech, video, multimodal RAG, NeMo සහ Triton, evaluation සහ ethics මෙතන තියෙනවා. NVIDIA NCA-GENM exam එකේ හැම කොටසක්ම මේ phase එකෙන් cover වෙනවා. Phase 6 සහ Phase 16 වල CLIP, ViT, diffusion ගැන කියපු දේවල් උඩ අපි ගොඩනඟනවා.',

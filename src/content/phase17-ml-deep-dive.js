@@ -1,6 +1,7 @@
 export default {
   "id": "ml-deep-dive",
   "number": 17,
+  "section": "nvidia",
   "title": "ML & Deep Learning Fundamentals: Deep Dive",
   "titleSi": "A deeper look at machine learning and deep learning, with worked exam calculations",
   "summary": "Build a deeper understanding of machine learning and deep learning, with step-by-step calculations for precision, F1, softmax, cross-entropy, KL divergence, label smoothing, gradient clipping, warmup, and Adam bias correction. Finish with a Sri Lankan customer-churn project, from raw CSV data through model evaluation.",

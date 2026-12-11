@@ -3,6 +3,7 @@
 export default {
   id: 'architecture',
   number: 16,
+  section: 'nvidia',
   title: 'Neural Networks & Transformer Internals: Deep Dive',
   titleSi: 'A practical deep dive into modern neural-network and Transformer designs',
   summary: 'Build on the neural-network and Transformer foundations from earlier phases. Inspect how model components fit together: parameter counts, attention tensor shapes, normalization, feed-forward layers, positional methods, efficient attention, scaling laws, expert models, state-space models, vision transformers, and diffusion. Work through calculations step by step so you can reason through NCA-GENL architecture questions rather than memorize answers.',

@@ -1,6 +1,7 @@
 export default {
   id: 'accelerated-data-science',
   number: 21,
+  section: 'nvidia',
   title: 'Accelerated Data Science with RAPIDS (NCA-ADS)',
   titleSi: 'GPU-accelerated data science with RAPIDS: turning pandas workloads from minutes into seconds',
   summary: 'Prepare for NVIDIA NCA-ADS certification by building on pandas, EDA, and feature engineering from Phase 1 and cuDF / cuML from Phase 17. Learn when a GPU helps, how data-transfer costs affect speed, how Dask and Spark handle larger datasets, and how to use cuML, XGBoost, reproducible pipelines, MLOps, time series, graph analytics, and environment management. Finish by moving a Sri Lankan supermarket sales workflow onto the GPU step by step.',

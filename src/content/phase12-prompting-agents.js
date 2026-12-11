@@ -1,6 +1,7 @@
 export default {
   id: 'prompting-agents',
   number: 12,
+  section: 'nvidia',
   title: 'Prompting, LLM Behavior & Agents: Deep Dive',
   titleSi: "Prompting, LLM Behavior and Agents: In Depth",
   summary: "In Phase 6, you learned the basics of prompting and agents. In this phase, we go much deeper than that: why an LLM behaves strangely (sycophancy, lost in the middle, hallucination), what is the prompt technique that fits a problem exactly, how to make an agent without crashing during production. This is designed to be able to understand and answer all 150 prompting and agents questions of the NCA-GENL exam.",

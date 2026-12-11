@@ -1,6 +1,7 @@
 export default {
   id: 'training',
   number: 15,
+  section: 'nvidia',
   title: 'LLM Training, Fine-Tuning & Scaling: Deep Dive',
   titleSi: 'A practical guide to LLM training, fine-tuning, alignment, and GPU scaling',
   summary:

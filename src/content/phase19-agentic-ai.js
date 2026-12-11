@@ -1,6 +1,7 @@
 export default {
   id: 'agentic-ai',
   number: 19,
+  section: 'nvidia',
   title: 'Agentic AI in Production (NCP-AAI)',
   titleSi: 'Designing and Operating Production Agentic AI for the NCP-AAI Exam',
   summary: 'Build on the agent loops, ReAct, memory, and MCP introduced in Phases 6 and 12. This phase covers production multi-agent patterns, framework selection, evaluation, scaling, NVIDIA NIM / NeMo / Blueprints, observability, safety, and human oversight. It follows the ten NCP-AAI (Agentic AI Professional) exam domains and maps the ideas to AWS.',
