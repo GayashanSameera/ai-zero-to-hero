@@ -19,7 +19,7 @@ export default {
         'An agent is driven by a small loop: your application sends Claude messages and available tools, then receives a response with a stop_reason field. Your code uses this structured field to decide what to do next.',
         'When stop_reason is "tool_use", Claude is requesting a tool; Claude does not execute it. Your application runs the requested tool, then sends its result in a user message with the matching tool_use_id and requests another response. When stop_reason is "end_turn", Claude has finished and the loop can stop.',
         'Claude chooses the next tool based on the conversation; do not hard-code a fixed tool sequence. An iteration cap such as 20 turns is a useful safety limit, but it is a backup rather than the normal completion signal.',
-        'Phase 12 and Phase 19 introduce the general agent loop. Here, focus on the specific Claude API mechanics because those details are tested.',
+        'The Prompting, LLM Behavior & Agents guide (NVIDIA track) and the Agentic AI in Production guide (NVIDIA track) introduce the general agent loop. Here, focus on the specific Claude API mechanics because those details are tested.',
       ],
       analogy:
         'Think of a kottu shop: the chef (Claude) decides what ingredient or action is needed next, while the waiter (your code) takes the request to the kitchen and brings back the result. The waiter stops only when the chef says the order is complete (end_turn), not by guessing from a nod.',
@@ -33,12 +33,12 @@ while True:
         model=MODEL, max_tokens=2048, tools=TOOLS, messages=messages)
     messages.append({"role": "assistant", "content": resp.content})
     if resp.stop_reason == "end_turn":
-        break                          # Claude ඉවරයි
+        break                          # Claude has finished
     if resp.stop_reason == "tool_use":
         results = []
         for b in resp.content:
             if b.type == "tool_use":
-                out = run_tool(b.name, b.input)   # ඔයාගේ code run කරනවා
+                out = run_tool(b.name, b.input)   # your code runs the tool
                 results.append({"type": "tool_result",
                                 "tool_use_id": b.id, "content": out})
         messages.append({"role": "user", "content": results})`,
@@ -109,11 +109,11 @@ while True:
     "web-searcher": AgentDefinition(
         description="Searches the web. Use for finding sources.",
         prompt="Find sources. Return JSON: claim, excerpt, url, date.",
-        tools=["WebSearch", "WebFetch"],   # තමන්ට අවශ්‍ය tools විතරයි
+        tools=["WebSearch", "WebFetch"],   # only the tools it needs
     ),
 }
 options = ClaudeAgentOptions(
-    allowed_tools=["Agent", "Read"],  # exam wording: "Task" ඕනේ
+    allowed_tools=["Agent", "Read"],  # exam wording: "Task" is required
     agents=AGENTS,
 )`,
       },
@@ -214,7 +214,7 @@ options = ClaudeAgentOptions(hooks={"PreToolUse": [
         'There are two ways to decompose work. Prompt chaining uses a fixed pipeline when the steps are known in advance. Dynamic decomposition is for open-ended work: the agent discovers what to do next and adapts its plan.',
         'For a pull request with 14 files, a chain can review each file locally, then perform a separate cross-file integration pass. Putting all 14 files in one large prompt can dilute attention and make findings less consistent.',
         'For "add tests to this legacy codebase," first map the structure, identify high-impact areas, and then make an adaptive plan based on what you discover.',
-        'Ask whether the steps are predictable. If yes, use chaining; otherwise use dynamic decomposition. See Phase 12 for plan-and-execute.',
+        'Ask whether the steps are predictable. If yes, use chaining; otherwise use dynamic decomposition. See the Prompting, LLM Behavior & Agents guide (NVIDIA track) for plan-and-execute.',
       ],
       analogy:
         'Chaining is like Colombo bus route 138, with known stops. Dynamic decomposition is like finding your way in an unfamiliar town and choosing the next turn as you go.',
@@ -386,7 +386,7 @@ claude --resume refund-investigation --fork-session  # Create a branch`,
         'Giving an agent 18 tools can make Claude’s tool selection less reliable. Provide about 4–5 tools that fit its role. Tools outside the role can be misused—for example, a synthesis agent may start doing web searches.',
         'A synthesis agent that must ask the coordinator for every simple fact check (about 85%) creates unnecessary round trips. Give it a scoped verify_fact tool for those checks; send the more complex 15% through the coordinator. Do not give it every web-search tool.',
         'Prefer constrained tools such as load_document, which validates a URL, over a generic fetch_url tool. A tool with a narrow purpose has less room for misuse.',
-        'This is Rule 6 (least privilege). See Phase 19 for more about agent safety.',
+        'This is Rule 6 (least privilege). See the Agentic AI in Production guide (NVIDIA track) for more about agent safety.',
       ],
       analogy:
         'A tuk-tuk driver needs the key to the fare box, not the bank vault. Give a synthesis agent a small key (a scoped verify_fact tool) for simple checks, not access to every search tool.',
@@ -487,15 +487,15 @@ tool_choice={"type": "none"}   # No tools for this turn`,
       title: 'MCP Resources vs Tools, Community vs Custom Servers (Task 2.4)',
       si: 'MCP Resource එකක් කියන්නේ කියවන්න පුළුවන් ලේඛනයක් වගේ, Tool එකක් කියන්නේ ක්‍රියාවක් කරන උපකරණයක් වගේ. උදාහරණයට policy එකක් කියවීම resource එකක්, refund එකක් ඉල්ලීම tool එකක්. Community server එකක් තෝරද්දී කවුද හදලා තියෙන්නේ සහ එය කරන දේ පරීක්ෂා කරන්න. අවශ්‍ය කාර්යය නොමැති නම් තමන්ට ගැළපෙන server එකක් හදන්න පුළුවන්.',
       body: [
-        'MCP server එකකින් ප්‍රධාන දේවල් 2ක් ඉදිරිපත් කළ හැකියි. Tools = actions (lookup_order, process_refund; ක්‍රියාවන් කරනවා). Resources = කියවිය හැකි content catalogs (issue summaries, documentation hierarchy, database schema).',
-        'Resources වලින් agent ට "මෙතන මොනවා තියෙනවාද" කියලා ඉක්මනින් දැනගන්න පුළුවන්, ඒ නිසා exploratory tool calls අඩු වෙනවා. උදා: refund policy documents වල index එක resource එකක් ලෙස, agent එක ඒක බලලා අදාළ document එක කෙලින්ම ගන්නවා.',
-        'Community vs custom: Jira වගේ සාමාන්‍ය integrations වලට ඒ සඳහාම හදපු community MCP server එකක් භාවිතා කරන්න (අලුතෙන් හදන්න එපා). Team එකටම ආවේණික workflows වලට (අභ්‍යන්තර ක්‍රියාවලි) custom server එකක් හදන්න.',
-        'Custom server එකේ tool එකක් ලියද්දී docstring එකම tool description එක වෙනවා: අරමුණ, input format, කවදා භාවිතා නොකළ යුතුද. Timeout එක isError + transient, order නැති වීම සාමාන්‍ය result. Tool result එකේ fields 40 නොයවා අවශ්‍ය ඒවා පමණක් දෙන්න (Domain 5.1).',
+        'An MCP server can offer two main things. Tools = actions (lookup_order, process_refund; they do something). Resources = readable content catalogs (issue summaries, a documentation hierarchy, a database schema).',
+        'Resources let the agent see quickly "what is available here", so it makes fewer exploratory tool calls. Example: the index of refund policy documents is a resource; the agent reads it and fetches the relevant document directly.',
+        'Community vs custom: for common integrations such as Jira, use an existing community MCP server built for that purpose (don\'t build a new one). Build a custom server for workflows unique to your team (internal processes).',
+        'When you write a tool in a custom server, the docstring becomes the tool description: its purpose, the input format, and when not to use it. A timeout is isError + transient; an order that doesn\'t exist is a normal result. Don\'t send all 40 fields in a tool result; return only the ones needed (Domain 5.1).',
       ],
       analogy:
-        'Library එකක catalog (resources) සහ වාර්තා ගන්න කවුන්ටරය (tools). Catalog එක බලලා ඔයාට හරියටම කුමන පොතද ඕනේ කියලා දැනගන්න පුළුවන්; ඒ නිසා අලමාරි 20ක් ඇවිදින්න ඕනේ නෑ. Jira වගේ සාමාන්‍ය දේට ඉස්සෙල්ලා හදපු කඩේ (community), ඔයාගේ පවුලේ විශේෂ වට්ටෝරුවට තමයි ඔයාම හදන දේ (custom).',
+        'A library\'s catalog (resources) and the counter where you borrow books (tools). Looking at the catalog tells you exactly which book you need, so you don\'t walk past 20 shelves. For common things like Jira you buy from the shop (community); your family\'s special recipe is the one you make yourself (custom).',
       example:
-        'Support MCP server: tool lookup_order, tool process_refund, resource catalog://refund-policies (policy documents වල index එක). Agent එක පළමුව resource එක කියවලා අදාළ policy එක හොයාගන්නවා. Jira tickets ගැනත් අවශ්‍ය නම් community Jira server එකක් එකතු කරනවා.',
+        'Support MCP server: tool lookup_order, tool process_refund, resource catalog://refund-policies (the index of policy documents). The agent first reads the resource to find the relevant policy. If Jira tickets are also needed, add a community Jira server.',
       code: {
         lang: 'python',
         src: `mcp = FastMCP("support")
@@ -509,21 +509,21 @@ def lookup_order(order_id: str) -> CallToolResult:
         return CallToolResult(isError=True, content=[TextContent(
             type="text", text=json.dumps({"errorCategory": "transient",
             "isRetryable": True, "message": "DB timed out. Retry."}))])
-    if order is None:                  # valid empty result, error නෙවෙයි
+    if order is None:                  # a valid empty result, not an error
         return CallToolResult(content=[TextContent(
             type="text", text='{"found": false}')])
     return CallToolResult(content=[TextContent(
         type="text", text=json.dumps(order.relevant_fields()))])`,
       },
       keyPoints: [
-        'Tools = actions; Resources = කියවිය හැකි content catalogs (exploratory calls අඩු).',
-        'Community server = සාමාන්‍ය integrations (Jira); custom = team-specific workflows.',
-        'Docstring = tool description. Timeout = isError; "නැහැ" = normal result.',
+        'Tools = actions; Resources = readable content catalogs (fewer exploratory calls).',
+        'Community server = common integrations (Jira); custom = team-specific workflows.',
+        'Docstring = tool description. Timeout = isError; "not found" = a normal result.',
       ],
       terms: [
-        { en: 'Wrong answer: Jira සඳහා custom server එකක් අලුතෙන් ලිවීම', si: 'Community server එක ඇති නම් ඒක භාවිතා කරන්න. අනවශ්‍ය වැඩ.' },
-        { en: 'Wrong answer: schema/docs catalog එකත් tool එකක් ලෙස', si: 'කියවිය හැකි catalogs වලට resources. ඒකෙන් exploratory tool calls අඩු වෙනවා.' },
-        { en: 'Wrong answer: agent Grep භාවිතා කරනවා නිසා MCP tool ඉවත් කිරීම', si: 'MCP tool එකේ description එක වැඩිදියුණු කරන්න.' },
+        { en: 'Wrong answer: writing a new custom server for Jira', si: 'If a community server exists, use it. Building one is unnecessary work.' },
+        { en: 'Wrong answer: exposing the schema/docs catalog as a tool too', si: 'Readable catalogs belong in resources. That reduces exploratory tool calls.' },
+        { en: 'Wrong answer: removing the MCP tool because the agent uses Grep', si: 'Improve the MCP tool\'s description instead.' },
       ],
     },
     {
@@ -534,26 +534,26 @@ def lookup_order(order_id: str) -> CallToolResult:
       title: 'Built-in Tools and Codebase Exploration (Task 2.5)',
       si: 'Project එකක test files හොයන්න Glob භාවිතා කරන්න, code ඇතුළේ function එකක් හොයන්න Grep භාවිතා කරන්න. Read එකෙන් ගොනුව බලන්න, Edit එකෙන් තෝරාගත් කොටස වෙනස් කරන්න. ලොකු repo එකක මුලින්ම සියලු ගොනු කියවන්න එපා; entry point එක හොයාගෙන අදාළ imports ටික බලන්න. Edit එක අසාර්ථක වුණොත් නැවත Read කරලා ඉලක්කගත Write එකක් කරන්න.',
       body: [
-        'Claude Code එකේ built-in tools: Grep = file අන්තර්ගතය තුළ pattern සෙවීම (function එකක callers, error message එකක්). Glob = file නම්/path pattern එකකින් සෙවීම (**/*.test.tsx). Read = සම්පූර්ණ file එකක් කියවීම. Write = සම්පූර්ණ file එකක් ලිවීම. Edit = unique text එකක් සොයා ඉලක්කගත වෙනස් කිරීමක්. Bash = shell commands (tests run කිරීම).',
-        'Grep vs Glob: Grep අන්තර්ගතය (content) තුළ සොයනවා. Glob නම/path එකෙන් සොයනවා. "*.spec.ts files හොයන්න" = Glob. "මේ function එක call කරන තැන්" = Grep.',
-        'Edit එකට unique text එකක් හමු නොවුණොත් (එකම text කිහිප තැනක, හෝ කොහෙත්ම නැහැ) fallback: Read එකෙන් file එක ගෙන Write එකෙන් සම්පූර්ණ file එක ලියන්න.',
-        'නොදන්න codebase එකක් ක්‍රමයෙන් ඉගෙන ගන්න: Grep එකෙන් entry points හොයා, Read එකෙන් imports follow කරන්න. සියලු files එකවර කියවන්න එපා (context පිරෙනවා). Wrapper modules හරහා trace කරද්දී පළමුව exported names සොයා, එක් එක් නම Grep කරන්න.',
+        'Claude Code\'s built-in tools: Grep = search for a pattern inside file contents (the callers of a function, an error message). Glob = find files by name/path pattern (**/*.test.tsx). Read = read a whole file. Write = write a whole file. Edit = a targeted change that finds a unique piece of text. Bash = shell commands (running tests).',
+        'Grep vs Glob: Grep searches inside the content. Glob searches by name/path. "Find the *.spec.ts files" = Glob. "Where is this function called?" = Grep.',
+        'If Edit cannot find unique text (the same text appears in several places, or not at all), fall back: Read the file and Write the whole file back.',
+        'Learn an unfamiliar codebase step by step: find entry points with Grep, then follow imports with Read. Don\'t read every file at once (it fills the context). When tracing through wrapper modules, first find the exported names, then Grep for each name.',
       ],
       analogy:
-        'අලුත් ගමක පාර හොයන්න: Grep = "ගඟ" කියන වචනය ඇති සියලු පුවරු සොයනවා (අන්තර්ගතය). Glob = "ප්‍රධාන පාර" නමින් ඇති හැම පුවරුවම (නම). Read = ඒ පුවරුව සම්පූර්ණයෙන් කියවනවා. ගම මුළුමනින් එකවර ඇවිද්දොත් මහන්සියි, හන්දියෙන් හන්දියට යනවා.',
+        'Finding your way in a new village: Grep = find every signboard that contains the word "river" (content). Glob = every board named "Main Road" (name). Read = read that board in full. Walking the whole village at once is exhausting; you go from junction to junction.',
       example:
-        'Task: "refund flow එක trace කරන්න". Grep "process_refund" → entry point file. Read ඒ file → imports දකිනවා. Read ඒවා ක්‍රමයෙන්. Tests file කොහෙද? Glob "**/*refund*.test.*". Variable එක වෙනස් කරන්න Edit; Edit අසාර්ථක (text කිහිප තැනක) නම් Read + Write.',
+        'Task: "trace the refund flow". Grep "process_refund" → the entry-point file. Read that file → you see its imports. Read those one by one. Where is the tests file? Glob "**/*refund*.test.*". To change a variable, use Edit; if Edit fails (the text appears in several places), use Read + Write.',
       keyPoints: [
-        'Grep = අන්තර්ගතය; Glob = file නම/path pattern.',
-        'Read/Write = සම්පූර්ණ file; Edit = unique text එකෙන් ඉලක්කගත.',
-        'Edit අසාර්ථක = Read + Write fallback.',
-        'ක්‍රමයෙන් explore: Grep entry points → Read imports. සියල්ල එකවර නොකියවන්න.',
+        'Grep = content; Glob = file name/path pattern.',
+        'Read/Write = the whole file; Edit = targeted, by unique text.',
+        'Edit fails = fall back to Read + Write.',
+        'Explore step by step: Grep entry points → Read imports. Don\'t read everything at once.',
       ],
       terms: [
-        { en: 'Wrong answer: *.spec.ts files හොයන්න Grep', si: 'ඒක file නම්. Glob භාවිතා කරන්න.' },
-        { en: 'Wrong answer: සියලු files කියවා පටන් ගැනීම', si: 'Context පුරවයි. Incremental exploration.' },
-        { en: 'Wrong answer: Edit අසාර්ථක වුණාම හැර දැමීම / sed හෝ Bash', si: 'Read + Write fallback ය නිර්දේශිත.' },
-        { en: 'Bash', si: 'Shell commands (tests run කිරීම). අන්තර්ගත සෙවීමට Grep වඩා ගැළපෙනවා.' },
+        { en: 'Wrong answer: Grep to find *.spec.ts files', si: 'Those are file names. Use Glob.' },
+        { en: 'Wrong answer: start by reading every file', si: 'It fills the context. Explore incrementally.' },
+        { en: 'Wrong answer: give up when Edit fails / use sed or Bash', si: 'The recommended fallback is Read + Write.' },
+        { en: 'Bash', si: 'Shell commands (running tests). For searching content, Grep is the better fit.' },
       ],
     },
     {
@@ -563,24 +563,24 @@ def lookup_order(order_id: str) -> CallToolResult:
       title: 'Scenario: Customer Support Resolution Agent',
       si: 'Support agent එකට get_customer, lookup_order, process_refund සහ escalate_to_human tools තියෙනවා කියලා හිතන්න. Customer ID එක තහවුරු නොකර refund දෙන්න බැරි gate එක code එකෙන් දාන්න. Order ගැන ප්‍රශ්නයකට වැරදි tool එක යනවා නම් descriptions පැහැදිලි කරන්න. Customer මනුස්සයෙක් ඉල්ලුවොත් හෝ match කිහිපයක් තිබුණොත් ඒ තොරතුරු ඉල්ලා human කෙනෙකුට යොමු කරන්න.',
       body: [
-        'Setup: Agent SDK එකෙන් support agent එකක්. MCP tools: get_customer, lookup_order, process_refund, escalate_to_human. ඉලක්කය 80%+ first-contact resolution. Domains 1, 2, 5. Exam එකේ "80% FCR" වගේ ඉලක්කයට යටි ඉරක් ඇඳලා පිළිතුර ඒකට ගැළපෙනවාද බලන්න.',
-        'රටා 1 (tool order ගැටලුව): "12% වරක get_customer මඟ හැරලා වැරදි refunds". පිළිතුර: verified customer ID එක ලැබෙනකම් lookup_order/process_refund block කරන programmatic prerequisite. Rule 3 (අනිවාර්ය නීතිය = code). Prompt/few-shot probabilistic; routing classifier ගැටලුවට අදාළ නෑ.',
-        'රටා 2 (වැරදි tool තේරීම): "Order ප්‍රශ්න වලට get_customer call කරයි; descriptions අවමයි". පිළිතුර: tool descriptions විස්තර කරන්න (inputs, උදාහරණ, boundaries). Rule 2 (සරල පළමු පියවර) සහ Rule 1 (root cause = descriptions).',
-        'රටා 3 (Escalation, Domain 5): සරල cases escalate, සංකීර්ණ ඒවා තමන්ම කරයි. පිළිතුර: explicit escalation criteria + few-shot (Rule 4). Self-reported confidence සහ sentiment විශ්වාසනීය නැහැ. Customer මනුස්සයෙක් ඉල්ලුවොත් වහාම escalate. Customers කිහිපයක් ගැළපුණොත් අමතර identifier එකක් ඉල්ලන්න. ($500 refund hook ගැන Task 1.5.)',
+        'Setup: a support agent built with the Agent SDK. MCP tools: get_customer, lookup_order, process_refund, escalate_to_human. The target is 80%+ first-contact resolution. Domains 1, 2, 5. Underline a target like "80% FCR" in the question and check that your answer fits it.',
+        'Pattern 1 (tool order problem): "12% of the time it skips get_customer and makes wrong refunds". Answer: a programmatic prerequisite that blocks lookup_order/process_refund until a verified customer ID exists. Rule 3 (a mandatory rule = code). Prompts and few-shot are probabilistic; a routing classifier does not address the problem.',
+        'Pattern 2 (wrong tool choice): "It calls get_customer for order questions; the descriptions are minimal". Answer: expand the tool descriptions (inputs, examples, boundaries). Rule 2 (simple first step) and Rule 1 (root cause = the descriptions).',
+        'Pattern 3 (escalation, Domain 5): simple cases get escalated, complex ones the agent handles itself. Answer: explicit escalation criteria + few-shot (Rule 4). Self-reported confidence and sentiment are not reliable. If the customer asks for a human, escalate immediately. If several customers match, ask for an extra identifier. (The $500 refund hook is in Task 1.5.)',
       ],
       analogy:
-        'Bank branch එකක counter එක: ගනුදෙනුකරුවා ID පෙන්වනකම් system එක ගිණුම open කරන්නේ නෑ (gate = code). Staff ට "ආරක්ෂාව ගැන පරෙස්සම් වෙන්න" කියලා කියනවා විතරක් ප්‍රමාණවත් නෑ.',
+        'A bank branch counter: the system won\'t open the account until the customer shows their ID (gate = code). Just telling staff "be careful about security" is not enough.',
       example:
-        'Question: "agent 12% වාරවල identity verify නොකර refund කරනවා. හොඳම පළමු පියවර?" Options: (A) system prompt strengthen, (B) few-shot examples, (C) intent routing classifier, (D) verified ID නැත්නම් process_refund/lookup_order block කරන programmatic gate. පිළිතුර D. A, B probabilistic; C ගැටලුව විසඳන්නේ නෑ.',
+        'Question: "12% of the time the agent refunds without verifying identity. Best first step?" Options: (A) strengthen the system prompt, (B) few-shot examples, (C) an intent routing classifier, (D) a programmatic gate that blocks process_refund/lookup_order without a verified ID. Answer D. A and B are probabilistic; C does not solve the problem.',
       keyPoints: [
-        'ID/මුදල් නීති = hook/gate (Rule 3).',
-        'වැරදි tool = descriptions (Rule 2 + 1).',
-        'Escalation = explicit criteria + few-shot, sentiment/confidence නෙවෙයි (Rule 4).',
-        'Human ඉල්ලුවොත් ඉක්මනින්; policy නිහඬ නම් escalate; matches කිහිපයක් නම් identifier එකක් ඉල්ලන්න.',
+        'Identity/money rules = hook/gate (Rule 3).',
+        'Wrong tool = fix the descriptions (Rules 2 + 1).',
+        'Escalation = explicit criteria + few-shot, not sentiment/confidence (Rule 4).',
+        'If the customer asks for a human, escalate quickly; if the policy is silent, escalate; if several records match, ask for an identifier.',
       ],
       terms: [
-        { en: 'Rule 3 trap', si: 'තවත් ශක්තිමත් prompt එක exam එකේ ප්‍රියතම distractor එක.' },
-        { en: 'Rule 2 trap', si: 'Routing layer / classifier / tools merge, "පළමු පියවර" ට වැඩි වැඩ.' },
+        { en: 'Rule 3 trap', si: 'A "stronger prompt" is the exam\'s favourite distractor.' },
+        { en: 'Rule 2 trap', si: 'A routing layer / classifier / merging tools is more work than a "first step".' },
         { en: 'Rule 4 trap', si: 'Sentiment analysis, self-reported 1–10 confidence.' },
       ],
     },
@@ -591,26 +591,26 @@ def lookup_order(order_id: str) -> CallToolResult:
       title: 'Scenario: Multi-Agent Research System',
       si: 'Research report එකේ මාතෘකා හතරෙන් එකක් විතරක් තිබුණොත්, subagents හොඳට වැඩ කළත් coordinator ගේ සැලැස්ම පටු වෙන්න පුළුවන්. එක subagent එක timeout වුණා කියලා මුළු report එක නවත්වන්න එපා; ලැබුණු කරුණු සහ අඩුපාඩු සටහන් කරන්න. සරල කරුණු පරීක්ෂාවට synthesis agent ට සීමිත tool එකක් දෙන්න. Subagent එකට අවශ්‍ය background එක prompt එකේ දාන්න.',
       body: [
-        'Setup: Coordinator එක search, document-analysis, synthesis subagents ට වැඩ බෙදයි; cited reports. Domains 1, 2, 5.',
-        'රටා 1 (අසම්පූර්ණ report): "Creative industries" report එක visual arts විතරයි, subagents හොඳින් වැඩ කළා. පිළිතුර: coordinator ගේ decomposition පටුයි. Rule 1 (root cause). වැරදි: subagents වලට වරද පැටවීම.',
-        'රටා 2 (subagent timeout): පිළිතුර: structured error context (failure type, attempted query, partial results, alternatives). Rule 5. වැරදි: generic status, හිස් success, මුළු workflow නවත්වීම.',
-        'රටා 3 (synthesis verification round trips): synthesis agent ට scoped verify_fact tool එකක් (සරල 85%), සංකීර්ණ 15% coordinator හරහා. Rule 6 (least privilege) නමුත් පුළුල් නොවන ආකාරයට. වැරදි: සියලු tools දීම, batching, caching.',
-        'රටා 4: subagent එකට info නැත → ඔයාම prompt එකට දෙන්න (inherit නොවේ). Subagents හෙමින් → එක response එකක Task/Agent calls කිහිපයක් (parallel).',
+        'Setup: the coordinator splits work between search, document-analysis and synthesis subagents; the output is a cited report. Domains 1, 2, 5.',
+        'Pattern 1 (incomplete report): the "creative industries" report covers only visual arts, and the subagents worked correctly. Answer: the coordinator\'s decomposition is too narrow. Rule 1 (root cause). Wrong: blaming the subagents.',
+        'Pattern 2 (subagent timeout): Answer: structured error context (failure type, attempted query, partial results, alternatives). Rule 5. Wrong: a generic status, an empty success, stopping the whole workflow.',
+        'Pattern 3 (synthesis verification round trips): give the synthesis agent a scoped verify_fact tool (the simple 85%), and route the complex 15% through the coordinator. Rule 6 (least privilege) without over-widening access. Wrong: giving it every tool, batching, caching.',
+        'Pattern 4: a subagent lacks information → you put it in its prompt yourself (it does not inherit context). Subagents are slow → several Task/Agent calls in one response (parallel).',
       ],
       analogy:
-        'Newsroom එකක editor (coordinator) වාර්තාකරුවන්ට සාරාංශ බෙදනවා. Editor "සංස්කෘතිය" කියලා කොටස විතරක් දුන්නොත් ලේඛකයන් වරදක් නැතුව ලිව්වත් පත්තරේ කොටස් අඩුයි. වරද editor ගේ කොටස් බෙදීමේ.',
+        'A newsroom editor (coordinator) hands out assignments to reporters. If the editor assigns only the "culture" section, the paper is missing sections even though every writer did their job well. The fault is in how the editor divided the work.',
       example:
-        'Question: "report එක topic 4න් 1ක් විතරයි. subagent logs හරි." පිළිතුර: coordinator decomposition එක පුළුල් කරන්න. වැරදි: "search subagent prompt එක දීර්ඝ කරන්න", "synthesis agent වෙනස් කරන්න" (root cause එකේ නැති කොටස්).',
+        'Question: "The report covers only 1 of 4 topics. The subagent logs are fine." Answer: widen the coordinator\'s decomposition. Wrong: "make the search subagent\'s prompt longer", "change the synthesis agent" (parts that are not the root cause).',
       keyPoints: [
-        'Logs වල root cause එක coordinator නම් අනෙක් කොටස් වෙනස් කරන පිළිතුරු නොසලකන්න (Rule 1).',
-        'Errors ව්‍යුහගතව ඉදිරියට (Rule 5).',
-        'Synthesis ට scoped verify_fact (Rule 6).',
-        'Parallel = එකම response එකක tool calls කිහිපයක්.',
+        'If the logs show the root cause is the coordinator, ignore answers that change other parts (Rule 1).',
+        'Pass errors on in a structured form (Rule 5).',
+        'Give synthesis a scoped verify_fact (Rule 6).',
+        'Parallel = several tool calls in the same response.',
       ],
       terms: [
-        { en: 'Rule 1 trap', si: 'Root cause එක නොවන කොටස් වෙනස් කරන පිළිතුරු.' },
-        { en: 'Rule 5 trap', si: 'Error suppress කිරීම / empty success.' },
-        { en: 'Rule 6 trap', si: 'සියලු tools දීම, නැත්නම් සම්පූර්ණයෙන් tool නැතිව coordinator හරහා.' },
+        { en: 'Rule 1 trap', si: 'Answers that change parts that are not the root cause.' },
+        { en: 'Rule 5 trap', si: 'Suppressing the error / returning an empty success.' },
+        { en: 'Rule 6 trap', si: 'Giving it every tool, or no tool at all and routing everything through the coordinator.' },
       ],
     },
     {
@@ -620,25 +620,25 @@ def lookup_order(order_id: str) -> CallToolResult:
       title: 'Scenario: Developer Productivity with Claude',
       si: 'නොදන්නා codebase එකක test files හොයද්දී Glob යොදාගන්න; function එකක් භාවිතා කරන තැන් හොයද්දී Grep යොදාගන්න. Files 14ක් review කරනවා නම් එක විශාල prompt එකකට දාන්නේ නැතුව file එකින් එක බලලා අන්තිමේ එකට සසඳන්න. Tool එකක් හරියට වැඩ නොකළොත් එහි output සහ error එක පරීක්ෂා කරලා ඉදිරියට යන්න. ඔයාට අවශ්‍ය tool එකට විතරක් agent එකට අවසර දෙන්න.',
       body: [
-        'Setup: නොදන්න codebases තේරුම් ගන්න agent එකක්. Built-in tools (Read, Write, Bash, Grep, Glob) සහ MCP. Domains 2, 3, 1.',
-        'රටා 1 (ෆයිල් සෙවීම): "සියලු test files හොයන්න" → Glob. "මේ function call කරන තැන්" → Grep. Exam එක Grep/Glob මාරු කරලා පිළිතුරක් ඉදිරිපත් කරයි. Rule: නම/path = Glob, අන්තර්ගතය = Grep.',
-        'රටා 2 (Edit අසාර්ථක): unique text නැත → Read + Write. රටා 3 (විශාල codebase): ක්‍රමයෙන් explore (Grep entry points → Read imports), සියල්ල එකවර කියවන්න එපා. Long session එකේ "typical patterns" ගැන කතා කරනවා නම් scratchpad files/subagents (Domain 5, Task 5.4).',
-        'රටා 4 (MCP tool නොසලකයි): Agent Grep භාවිතා කරන්නේ MCP tool එකේ description එක දුර්වල නිසා. පිළිතුර: MCP tool description එක වැඩිදියුණු කිරීම (Rule 2). රටා 5: Team එකටම server එක → .mcp.json; ඔයාට පමණක් → ~/.claude.json; token → ${ENV}.',
+        'Setup: an agent for understanding unfamiliar codebases. Built-in tools (Read, Write, Bash, Grep, Glob) plus MCP. Domains 2, 3, 1.',
+        'Pattern 1 (finding files): "find all test files" → Glob. "where is this function called" → Grep. The exam offers answers with Grep and Glob swapped. Rule: name/path = Glob, content = Grep.',
+        'Pattern 2 (Edit fails): no unique text → Read + Write. Pattern 3 (large codebase): explore step by step (Grep entry points → Read imports); don\'t read everything at once. If a long session starts talking about "typical patterns", use scratchpad files/subagents (Domain 5, Task 5.4).',
+        'Pattern 4 (the MCP tool is ignored): the agent uses Grep because the MCP tool\'s description is weak. Answer: improve the MCP tool description (Rule 2). Pattern 5: a server for the whole team → .mcp.json; just for you → ~/.claude.json; a token → ${ENV}.',
       ],
       analogy:
-        'අලුත් ගෙයකට ගිහින් ඉඳුල හොයනවා: Glob = "මුළුතැන්ගෙය" කියන කාමරය නමින් හොයනවා. Grep = කාමර ඇතුළේ "කතුර" කියලා ලිව්ව දේ හොයනවා. හැම කාමරයටම එකවර බලන්න යන්නේ නෑ.',
+        'You go to a new house looking for scissors: Glob = find the room by its name, "kitchen". Grep = look inside the rooms for anything labelled "scissors". You don\'t search every room at once.',
       example:
-        'Question: "Repo එකේ *.test.tsx files ඔක්කොම සොයන්න. Tool?" පිළිතුර Glob "**/*.test.tsx". Grep (content search) සහ Bash find වැරදි නැහැ, ඒත් built-in අරමුණට ගැළපෙන්නේ Glob. "Auth module එක කොහෙන් පටන් ගන්නවාද?" Grep entry point → Read imports.',
+        'Question: "Find all *.test.tsx files in the repo. Which tool?" Answer: Glob "**/*.test.tsx". Grep (content search) and Bash find are not wrong, but the built-in tool made for this is Glob. "Where does the auth module start?" Grep for the entry point → Read its imports.',
       keyPoints: [
-        'Glob = නම/path; Grep = අන්තර්ගතය.',
-        'Edit අසාර්ථක → Read + Write.',
-        'Incremental exploration; සියල්ල එකවර කියවන්න එපා.',
-        'MCP tool පාවිච්චි නොවෙයි → description හදන්න.',
+        'Glob = name/path; Grep = content.',
+        'Edit fails → Read + Write.',
+        'Explore incrementally; don\'t read everything at once.',
+        'The MCP tool isn\'t used → fix its description.',
         'Team = .mcp.json; personal = ~/.claude.json; secrets = ${ENV}.',
       ],
       terms: [
-        { en: 'Grep/Glob swap trap', si: 'Exam එක ඉලක්කය තුළ ම මාරු කරයි. නම ද අන්තර්ගතය ද කියා පළමුව ප්‍රශ්නය බලන්න.' },
-        { en: 'Read-everything trap', si: '"සියලු files කියවන්න" යනු context පුරවන වැරදි පිළිතුරක්.' },
+        { en: 'Grep/Glob swap trap', si: 'The exam swaps them inside the same question. First check whether it asks about names or content.' },
+        { en: 'Read-everything trap', si: '"Read all the files" is a wrong answer that fills the context.' },
       ],
     },
     {
@@ -648,29 +648,29 @@ def lookup_order(order_id: str) -> CallToolResult:
       title: 'Six Answer-Selection Rules and Warnings About Unsupported Features',
       si: 'Exam ප්‍රශ්නයක මුලින්ම ඇහුවේ මොකක්ද කියලා හොඳට බලන්න. මුදල් හෝ identity නීතියක් නම් code එකෙන් enforce කරන්න; tool තේරීම වැරදි නම් description එක හදන්න. Subagent එකට context නැත්නම් prompt එකට දාන්න, timeout එකක් නම් error විස්තර කරන්න. Docs වල නැති feature එකක් හිතලා උත්තරයට දාන්න එපා.',
       body: [
-        'CCAR-F ප්‍රශ්න scenario එකක් තුළ "වඩාත්ම effective", "පළමු පියවර", "root cause" අහනවා. නීති 6ක් නැවත නැවත එනවා:',
-        '1. Root cause එකට විසඳුම. ගැටලුව වෙනත් agent/tool එකක නම්, ඉතිරි කොටස් වෙනස් කිරීම වැරදියි. 2. සරලම, proportionate පළමු පියවර. "Classifier train කරන්න", "routing layer හදන්න" සාමාන්‍යයෙන් වැරදියි. 3. අනිවාර්ය නීති = code (hooks, gates). 4. Explicit criteria + few-shot ("be careful" / "high confidence පමණක්" නොවේ). 5. තොරතුරු අහිමි නොකරන්න: errors, partial results, sources, dates, conflicting values structured ලෙස ඉදිරියට. 6. Least privilege.',
-        'ඉවත දමන්න ඕනේ පිළිතුරු: ලොකු model/context window එකක්; "be careful"; calibrate නොකළ self-reported confidence හෝ sentiment; errors සඟවන හෝ එක error එකකට workflow නවත්වන; developers ට බර පටවන දේ.',
-        'ඇත්තටම නැති features (distractors): CLAUDE_HEADLESS environment variable, --batch flag, .claude/config.json commands array. ඒ වගේ දෙයක් දැක්කොත් එක්ක ඒක වැරදියි කියලා සැලකීම හොඳයි, ඒත් අවිනිශ්චිත නම් Claude Code සහ API එක ඇත්තටම පාවිච්චි කරලා පුහුණු වෙන්න.',
-        'මෙම domains වල සිදුවන්නේ: Task 1.1 (stop_reason), 1.4/1.5 (hook = Rule 3), 2.1 (descriptions = Rule 2), 2.2 (structured errors = Rule 5), 2.3 (least privilege = Rule 6), 1.2 (coordinator = Rule 1).',
+        'CCAR-F questions ask, inside a scenario, for the "most effective" option, the "first step" or the "root cause". Six rules come up again and again:',
+        '1. Fix the root cause. If the problem is in another agent or tool, changing the other parts is wrong. 2. The simplest, proportionate first step. "Train a classifier" or "build a routing layer" is usually wrong. 3. Mandatory rules = code (hooks, gates). 4. Explicit criteria + few-shot (not "be careful" or "only high confidence"). 5. Don\'t lose information: pass on errors, partial results, sources, dates and conflicting values in a structured form. 6. Least privilege.',
+        'Answers to throw out: a bigger model or context window; "be careful"; uncalibrated self-reported confidence or sentiment; anything that hides errors or stops the whole workflow on one error; anything that puts the burden on developers.',
+        'Features that don\'t exist (distractors): a CLAUDE_HEADLESS environment variable, a --batch flag, a commands array in .claude/config.json. When you see something like that, treating it as wrong is a good default; if you are unsure, practise by actually using Claude Code and the API.',
+        'Where these appear in the domains: Task 1.1 (stop_reason), 1.4/1.5 (hook = Rule 3), 2.1 (descriptions = Rule 2), 2.2 (structured errors = Rule 5), 2.3 (least privilege = Rule 6), 1.2 (coordinator = Rule 1).',
       ],
       analogy:
-        'A/L paper එකේ MCQ වගේ: "සියල්ල ඉහත" කියන පිළිතුරු සැක සහිතයි. නිවැරදි පිළිතුර සාමාන්‍යයෙන් කෙලින්ම ගැටලුවට කතා කරන සරලම එක.',
+        'Like an A/L MCQ paper: answers like "all of the above" are suspicious. The right answer is usually the simplest one that speaks directly to the problem.',
       example:
-        'Question: "CI job එක input එකකට බලාගෙන hang වෙනවා." Options: CLAUDE_HEADLESS=true, --batch flag, claude -p, stdin /dev/null redirect. නැති features දෙකක් (CLAUDE_HEADLESS, --batch) ඉවත් කරනවා. නිවැරදි: claude -p (non-interactive). (Domain 3 විස්තර වෙනම phase එකක.)',
+        'Question: "The CI job hangs waiting for input." Options: CLAUDE_HEADLESS=true, a --batch flag, claude -p, redirecting stdin from /dev/null. Remove the two features that don\'t exist (CLAUDE_HEADLESS, --batch). Correct: claude -p (non-interactive). (Domain 3 details are in the next guide.)',
       keyPoints: [
         '6 rules: root cause, simple first step, code for mandatory rules, explicit criteria, no info loss, least privilege.',
-        'Over-engineered (classifier, routing layer), විශාල model, "be careful" = ඉවත් කරන්න.',
-        'CLAUDE_HEADLESS, --batch, .claude/config.json commands array = නැති features.',
-        'මිනිත්තු 2/ප්‍රශ්නය: scenario goal එකට යටි ඉරක් ඇඳ keywords (first step, root cause) සලකුණු කරන්න.',
+        'Over-engineering (classifier, routing layer), a bigger model, "be careful" = throw out.',
+        'CLAUDE_HEADLESS, --batch, a commands array in .claude/config.json = features that don\'t exist.',
+        '2 minutes per question: underline the scenario goal and mark the keywords (first step, root cause).',
       ],
       terms: [
-        { en: 'Rule 1: Root cause', si: 'ලොග් වල තියෙන්නේ coordinator එකේ වරද නම් subagents වෙනස් නොකරන්න.' },
-        { en: 'Rule 2: Proportionate first step', si: 'කුඩාම වෙනස. Descriptions → rename → split.' },
-        { en: 'Rule 3: Code for mandatory rules', si: 'Hook/gate. මුදල්, identity, compliance.' },
-        { en: 'Rule 4: Explicit criteria + few-shot', si: 'අපැහැදිලි උපදෙස් නොවේ.' },
+        { en: 'Rule 1: Root cause', si: 'If the logs show the coordinator is at fault, don\'t change the subagents.' },
+        { en: 'Rule 2: Proportionate first step', si: 'The smallest change. Descriptions → rename → split.' },
+        { en: 'Rule 3: Code for mandatory rules', si: 'Hook/gate. Money, identity, compliance.' },
+        { en: 'Rule 4: Explicit criteria + few-shot', si: 'Not vague instructions.' },
         { en: 'Rule 5: Preserve information', si: 'Structured errors, sources, partial results.' },
-        { en: 'Rule 6: Least privilege', si: 'Agent එකට තමන්ට අවශ්‍ය tools පමණයි.' },
+        { en: 'Rule 6: Least privilege', si: 'An agent gets only the tools it needs.' },
       ],
     },
     {
@@ -680,26 +680,26 @@ def lookup_order(order_id: str) -> CallToolResult:
       title: 'An AWS Architect’s View: Mapping These Ideas to an AWS Design',
       si: 'Agent loop එක ඔයාගේ application code එකේ ධාවනය වෙනවා; Lambda, ECS/Fargate හෝ EKS එකක host කරන්න පුළුවන්. Hook එක tool එකට කලින් හෝ පස්සේ පරීක්ෂා කරන code එකක්. MCP server එක tools ලබාදෙන service boundary එකක්. Secrets ගොනුවට දාන්නේ නැතුව environment හෝ secret store එකෙන් ලබාගන්න.',
       body: [
-        'ඔයා AWS tech lead කෙනෙක් නිසා මේ ideas ඔයාගේ architecture එකට map කරලා බලමු. පහත සඳහන් ඒවා ඔයාට පරිකල්පනයට මඟ පෙන්වන mapping එකක්; exam එකේ AWS specifics නෑ (CCAR-F ට අදාළ නැහැ), ඒත් ඔයාගේ design වලට උදව්වෙනවා. නිශ්චිත service features සඳහා වත්මන් AWS docs verify කරන්න.',
-        'Agent loop එක (stop_reason loop) ඔයාගේ code එකක්. ඒක Lambda, ECS/Fargate හෝ EKS service එකක run කරන්න පුළුවන්. Model call එක Claude API එකෙන් හෝ Bedrock හරහා Claude මොඩල් වලින් (Bedrock Converse API එකේත් tool use තියෙනවා, ඒත් නිශ්චිත field නම් verify in current docs). Loop එක ඔයාගේ service එකේ බව වැදගත්: stop_reason බලන්නේ ඔයාගේ code.',
-        'Hooks (PreToolUse/PostToolUse) = ඔයාගේ service එකේ in-process policy layer: refund limit, identity gate. ඒක API Gateway authorizer එකකට සමානයි, නමුත් agent tool call එකට ළඟින්. හැම ගැටලුවකටම IAM/policy වෙනුවට business-rule hooks. Least privilege (Rule 6) = IAM least privilege වගේම: agent එකකට tools 4–5, හැම tool එකක්ම scoped credentials වලින්.',
-        'MCP servers = ඔයාගේ tools හෙළිදරව් කරන service boundary. Secrets .mcp.json හි නොලියා ${ENV} (production වල Secrets Manager/Parameter Store වලින් inject කරනවා වගේ). Structured errors (isError + isRetryable) = ඔයා දන්න API error design (retry-able 5xx vs 4xx). Sessions = state store එකක් (DynamoDB වගේ) හි conversation/summary save කිරීමේ අදහස (Phase 19 deployment-state-durability බලන්න).',
-        'Observability: coordinator හරහා සියලු traffic යාම = CloudWatch/X-Ray වගේ tracing එක තැනකින් කරන්න පහසුයි. Phase 19 හි agent observability බලන්න. හොස්ට් කරන්නේ කොහෙද (Bedrock, API, self-host) කියන තීරණය CCAR-F scope එකෙන් පිටත, ඒත් architect කෙනෙක් ලෙස ඔයාට වැදගත්.',
+        'Since you are an AWS tech lead, let\'s map these ideas onto your architecture. What follows is a mapping to guide your thinking; the exam has no AWS specifics (they are not part of CCAR-F), but it helps your designs. Verify exact service features in the current AWS docs.',
+        'The agent loop (the stop_reason loop) is your code. You can run it in Lambda, ECS/Fargate or an EKS service. The model call goes to the Claude API or to Claude models through Bedrock (the Bedrock Converse API also supports tool use, but verify the exact field names in the current docs). What matters is that the loop lives in your service: your code checks stop_reason.',
+        'Hooks (PreToolUse/PostToolUse) = an in-process policy layer in your service: refund limits, identity gates. It is like an API Gateway authorizer, but right next to the agent\'s tool call. Use business-rule hooks rather than IAM/policy for every problem. Least privilege (Rule 6) works just like IAM least privilege: 4–5 tools per agent, each tool with scoped credentials.',
+        'MCP servers = the service boundary that exposes your tools. Don\'t write secrets into .mcp.json; use ${ENV} (just as production injects them from Secrets Manager/Parameter Store). Structured errors (isError + isRetryable) = the API error design you already know (retryable 5xx vs 4xx). Sessions = the idea of saving the conversation/summary in a state store (such as DynamoDB) (see deployment-state-durability in the NCP-AAI guide).',
+        'Observability: sending all traffic through the coordinator makes tracing in one place easy, as with CloudWatch/X-Ray. See agent observability in the NCP-AAI guide. Where you host (Bedrock, the API, self-hosted) is outside CCAR-F scope, but it matters to you as an architect.',
       ],
       analogy:
-        'ඔයා දැනට microservices වලට API Gateway + IAM + retries දානවා. Agent එකත් ඒ වගේම service එකක්: loop එක = orchestrator, hooks = policy/authorizer, MCP = service interfaces, structured errors = error contract.',
+        'You already put API Gateway + IAM + retries in front of microservices. An agent is the same kind of service: the loop = orchestrator, hooks = policy/authorizer, MCP = service interfaces, structured errors = the error contract.',
       example:
-        'Support agent: ECS service එකේ coordinator loop. process_refund MCP server එක internal service එකක්; PreToolUse hook එක ($500 limit) ඔයාගේ service එක තුළ. Tool credentials least privilege. Timeouts structured transient errors ලෙස. Session summary DynamoDB එකේ (design අදහසක්, exam අංශයක් නෙවෙයි).',
+        'Support agent: the coordinator loop runs in an ECS service. The process_refund MCP server is an internal service; the PreToolUse hook ($500 limit) lives inside your service. Tool credentials follow least privilege. Timeouts come back as structured transient errors. The session summary sits in DynamoDB (a design idea, not an exam topic).',
       keyPoints: [
-        'Loop + hooks ඔයාගේ service code එකේ; Claude ගේ model call එක පමණක් API/Bedrock හරහා.',
+        'The loop + hooks live in your service code; only Claude\'s model call goes through the API/Bedrock.',
         'Hooks = policy layer; IAM-style least privilege = tools 4–5.',
-        'Structured errors = ඔයා දන්න retryable/non-retryable API contract.',
-        'AWS service specifics exam scope නෙවෙයි; docs verify කරන්න.',
+        'Structured errors = the retryable/non-retryable API contract you already know.',
+        'AWS service specifics are not in exam scope; verify them in the docs.',
       ],
       terms: [
-        { en: 'Where does the loop run?', si: 'ඔයාගේ compute (Lambda/ECS/EKS) එකේ. Claude tool run කරන්නේ නෑ, request කරනවා විතරයි.' },
-        { en: 'Where do hooks sit?', si: 'ඔයාගේ agent process එක තුළ, tool call එකට කලින්/පසුව.' },
-        { en: 'Where do MCP servers sit?', si: 'ඔයාගේ tools හෙළිදරව් කරන service boundary එක; secrets env/secret store හරහා.' },
+        { en: 'Where does the loop run?', si: 'On your compute (Lambda/ECS/EKS). Claude doesn\'t run the tool; it only requests it.' },
+        { en: 'Where do hooks sit?', si: 'Inside your agent process, before/after the tool call.' },
+        { en: 'Where do MCP servers sit?', si: 'The service boundary that exposes your tools; secrets come from env/a secret store.' },
       ],
     },
   ],
